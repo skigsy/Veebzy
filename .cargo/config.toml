@@ -1,0 +1,5 @@
+# Reproducible Windows builds. The MSVC linker's /Brepro writes a content hash
+# where it would otherwise stamp the link time, so the same source, toolchain
+# and checkout path produce the same executable.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "link-arg=/Brepro"]
