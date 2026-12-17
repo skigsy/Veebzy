@@ -1,0 +1,18 @@
+[package]
+name = "veebzy"
+version = "0.3.0"
+edition = "2024"
+description = "A local workspace for people and their coding agents"
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+rusqlite = { version = "0.41", features = ["bundled", "backup"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
