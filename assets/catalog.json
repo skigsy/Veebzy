@@ -1,0 +1,126 @@
+[
+  {
+    "id": "monitoring",
+    "purpose": "Track checks and stale evidence",
+    "steps": [
+      "Register each service and its check interval in minutes.",
+      "Run the owner's documented read-only check. Record ok, failed or unknown with a receipt. Review report for overdue checks.",
+      "For content changes, enroll exact workspace files separately. Compare `automation events` before and after a controlled change and a second unchanged pass."
+    ]
+  },
+  {
+    "id": "backup",
+    "purpose": "Keep independent copies and prove a restore",
+    "steps": [
+      "Keep the existing backup if it covers the originals. Check external project folders too: a project card is not a copy. Exclude rebuildable caches and the backup destination itself.",
+      "For a Veebzy workspace, use `veebzy snapshot FILE` for a fresh database copy, not the live SQLite file. Protect it alongside .veebzy/config.json, instructions, skills, handoffs, projects and archived originals.",
+      "Test a restore into an empty local folder from the independent copy. Compare SHA-256 hashes to a dated record from backup time. For a local ledger, check the snapshot, config, one project file and its handoff. Follow the restore drill in START_HERE.md to verify the next action. Record the restore date, matches and gaps. Stop on any mismatch. A sample is not proof of full coverage."
+    ]
+  },
+  {
+    "id": "recovery",
+    "purpose": "Plan startup and recovery order",
+    "steps": [
+      "Register dependencies from providers to consumers. Capture the exact restore command and rollback conditions in Recovery.",
+      "Use impact before stopping a provider. Rehearse recovery in dependency order and record the first failed check."
+    ]
+  },
+  {
+    "id": "alerts",
+    "purpose": "Route repeated incidents without duplicate messages",
+    "steps": [
+      "Use report to identify stale or failed systems. Group by confirmed common cause.",
+      "Record first seen, destination, delivery evidence and resolution. Ask before any external send. Close only after a fresh successful check."
+    ]
+  },
+  {
+    "id": "routines",
+    "purpose": "Document schedules and expected receipts",
+    "steps": [
+      "Record timezone, owner, action, cadence and stop conditions in Routines. Register expected check minutes.",
+      "Compare scheduled and actual outcomes. Record a missed receipt as unknown. Verify one manual run before enrolling a scheduler."
+    ]
+  },
+  {
+    "id": "review",
+    "purpose": "Review changes, drift and recurring issues",
+    "steps": [
+      "Read `review --last` for a saved Friday report or `review` for a preview. Resolve missing evidence before comparing incidents to dependency changes.",
+      "Propose one correction with cost and a test. Use `review --decline ID` only for an explicit rejection. New incidents can reopen it."
+    ]
+  },
+  {
+    "id": "remote",
+    "purpose": "Plan access across machines",
+    "steps": [
+      "Record each host, responsible person and approved access method. Keep the database local on one host.",
+      "Verify an authorized read and a disconnect. Record a fallback that works when the gateway is down."
+    ]
+  },
+  {
+    "id": "storage",
+    "purpose": "Separate authored work, caches and archives",
+    "steps": [
+      "Keep the existing layout if it works. For a new workspace, `doctor` lists any sibling storage selected at setup. This guide alone creates no storage or backup.",
+      "Direct only reproducible output to Build Cache. Protect Archive separately. Use Backup Staging for consistent snapshots and manifests before copying them to an independent destination. Never put a backup destination inside its source.",
+      "Check hashes at the destination and perform a sample restore before proposing cleanup."
+    ]
+  },
+  {
+    "id": "assistants",
+    "purpose": "Coordinate recurring personal and business assistants",
+    "steps": [
+      "Give each assistant a separate owner ID, scope, stop conditions and escalation route.",
+      "Rehearse an overlapping claim and a checkpoint transfer. Keep external messages in draft until authorized."
+    ]
+  },
+  {
+    "id": "deployment",
+    "purpose": "Map source, builds and hosted services",
+    "steps": [
+      "Register upstream source, artifact and consumers. Save the previous release receipt.",
+      "Use impact, rehearse in isolation and verify rollback. Require explicit authorization for publication."
+    ]
+  },
+  {
+    "id": "analytics",
+    "purpose": "Measure changes against reliable observations",
+    "steps": [
+      "Define each metric, source, timezone, privacy rule and owner.",
+      "Check the collection window against an independent sample. Record gaps and evidence before comparing periods."
+    ]
+  },
+  {
+    "id": "integrations",
+    "purpose": "Connect calendars, tasks, mail and business providers",
+    "steps": [
+      "Inventory the account, data boundary, owner and minimum permissions for each provider.",
+      "Test a read-only query with approved access. Record the receipt and revocation path. Keep credentials with the provider."
+    ]
+  },
+  {
+    "id": "retrieval",
+    "purpose": "Evaluate larger document collections",
+    "steps": [
+      "Use explicit index and find on approved text files. Save representative questions and expected source lines.",
+      "Check missing evidence and stale citations. Evaluate model-based retrieval separately if keyword search falls short."
+    ]
+  },
+  {
+    "id": "agents",
+    "purpose": "Check agent discovery and tool availability",
+    "steps": [
+      "Open each supported agent in this folder. Ask it to locate the shared rules and name its owner ID.",
+      "Verify it can read the same work status without changing global settings. Record any unsupported discovery path.",
+      "For approved automation, check `automation routes` and follow one disposable job through `automation threads`. Match its request, scope, handoff and verification before allowing unattended cleanup."
+    ]
+  },
+  {
+    "id": "power",
+    "purpose": "Prepare unattended machines",
+    "steps": [
+      "Document sleep, wake, network and power dependencies for each machine.",
+      "Test one approved wake cycle with a fallback operator available. Record observed recovery time and failed steps."
+    ]
+  }
+]

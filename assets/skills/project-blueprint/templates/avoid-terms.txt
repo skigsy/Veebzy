@@ -1,0 +1,2 @@
+# One phrase per line that must never appear in finished notes, claims, or drafts.
+# Checked case-insensitively by `veebzy blueprint quotes`.

@@ -1,0 +1,162 @@
+<!doctype html>
+<!-- Copyright (C) 2026 Micah Robertson
+     SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Veebzy · Workspace</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f0;color:#1e332e;font:15px/1.5 system-ui,sans-serif}
+header{background:#122e2a;color:white;padding:20px 5%;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+header strong{font-size:22px;letter-spacing:-1px}header small{margin-left:auto;color:#aae5c9}
+nav{display:flex;gap:5px;flex-wrap:wrap}
+main{max-width:1340px;margin:auto;padding:20px 4%}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(25px,4vw,40px);letter-spacing:-.04em}h2{font-size:19px}
+section,article{overflow-wrap:anywhere}article,.panel{background:white;border:1px solid #d9e0d8;border-radius:14px;padding:18px;margin-bottom:12px;min-width:0}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #c4d2ca;border-radius:8px;padding:8px 12px;max-width:100%}
+button{cursor:pointer;color:#134f42;font-weight:600}button:hover,button[aria-pressed=true]{background:#bdf6cb}
+label{display:block;margin:10px 0;font-weight:600}form,.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+input{flex:1;min-width:140px}select{max-width:min(100%,360px)}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:16px}
+.muted,small{color:#536860}pre{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.ok{color:#08694f}.failed,#error{color:#aa2434}.stale,.waiting{color:#945500}
+#map{overflow:auto;max-height:65vh;background:radial-gradient(#e6ebe6 1px,transparent 1px) 0 0/16px 16px}
+svg{display:block;width:100%;min-width:610px}svg g[role]{cursor:pointer}svg text{font:13px system-ui;fill:#18332b}
+svg g[role]:focus rect,svg g[role]:hover rect{stroke:#186d54;stroke-width:3}
+#error:not(:empty){padding:10px;background:#ffeded;margin-bottom:10px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}header small{margin:0}}
+</style>
+</head>
+<body>
+<header><strong>Veebzy</strong><nav aria-label="Workspace">
+<button data-tab="systems" aria-pressed="true">Systems</button>
+<button data-tab="work" aria-pressed="false">Work</button>
+<button data-tab="search" aria-pressed="false">Citations</button>
+</nav><small id="pulse" role="status">Connecting…</small></header>
+<main>
+<div id="error" role="alert"></div>
+<section id="systems">
+<h1>Dependency map</h1>
+<div class="toolbar"><label for="target">Inspect</label><select id="target"></select><span id="stats"></span></div>
+<div class="grid"><div class="panel"><p class="muted">Providers ← selected system → affected consumers</p><div id="map"></div></div>
+<div id="detail"></div></div>
+</section>
+<section id="work" hidden>
+<h1>Work board</h1>
+<div class="grid"><div><h2>Claims &amp; blockers</h2><div id="claims"></div><h2>Open requests</h2><div id="requests"></div></div>
+<div><form id="inbox"><input aria-label="Owner ID" placeholder="Owner ID" required><button>Read inbox</button></form><pre id="mail"></pre>
+<h2>Handoffs</h2><form id="handoff"><input list="jobs" aria-label="Job ID" placeholder="Job ID" required><datalist id="jobs"></datalist><button>Open</button></form>
+<pre class="panel" id="document">Select a job to read its handoff.</pre></div></div>
+</section>
+<section id="search" hidden>
+<h1>Citation explorer</h1><form id="find"><input aria-label="Search phrase" placeholder="Search indexed text" required><button>Find citations</button></form>
+<p id="source" role="status"></p><div id="results"></div>
+</section>
+</main>
+<footer style="max-width:1340px;margin:0 auto 24px;padding:0 4%;color:#536860;font-size:13px">
+Copyright &copy; 2026 Micah Robertson &middot; Veebzy is free software under AGPL-3.0-only with NO WARRANTY. See LICENSE.
+</footer>
+<script>
+const $=id=>document.getElementById(id);
+const text=(tag,body,cls='')=>Object.assign(document.createElement(tag),{textContent:body,className:cls});
+const card=(parent,...items)=>{const el=document.createElement('article');el.append(...items);parent.append(el)};
+const showError=err=>{$('error').textContent=err.message};
+async function api(view,value){
+  const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({view,value})});
+  if(!res.ok)throw Error(`Could not read ${view}. Check the input and host log.`);
+  $('error').textContent='';
+  return res.json();
+}
+for(const tab of document.querySelectorAll('nav button'))tab.onclick=()=>{
+  for(const btn of document.querySelectorAll('nav button')){
+    $(btn.dataset.tab).hidden=btn!==tab;btn.setAttribute('aria-pressed',btn===tab);
+  }
+};
+let data,systems,health;
+function svg(tag,attrs,body=''){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
+  el.textContent=body;return el;
+}
+function draw(){
+  const id=$('target').value, current=systems.get(id), map=$('map'), detail=$('detail');
+  detail.replaceChildren();map.replaceChildren();
+  if(!current){map.textContent='No systems yet. Import a graph or register a project.';return}
+  const edges=data.graph.connections, providers=new Set(edges.filter(e=>e.from===id).map(e=>e.to));
+  const affected=new Map([[id,0]]);
+  for(const [key,depth] of affected){
+    for(const e of edges)if(e.to===key&&!affected.has(e.from))affected.set(e.from,depth+1);
+  }
+  affected.delete(id);
+  $('stats').textContent=`${systems.size} systems · ${edges.length} connections · ${affected.size} affected`;
+  const count=Math.max(1,providers.size,affected.size),height=count*64+20;
+  const graph=svg('svg',{viewBox:`0 0 720 ${height}`,'aria-label':'Select any system to refocus the map'});
+  const focusY=Math.min(144,height/2);
+  function node(key,x,y,caption,fill){
+    const state=health.get(key)?.state||'unknown';
+    const group=svg('g',{role:'button',tabindex:0,'aria-label':`${key} ${state}`,transform:`translate(${x} ${y})`});
+    group.append(svg('title',{},key),svg('rect',{x:-104,y:-25,width:208,height:50,rx:9,fill,stroke:'#c7d6cd'}),
+      svg('text',{x:-92,y:-3},key.length>24?key.slice(0,23)+'…':key),
+      svg('text',{x:-92,y:15},`${caption} · ${state}`));
+    group.onclick=()=>{$('target').value=key;map.scrollTop=0;draw()};
+    group.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();group.onclick()}};
+    graph.append(group);
+  }
+  function column(keys,x){
+    let i=0;for(const key of keys){
+      const y=42+i++*64;
+      graph.append(svg('path',{d:`M360 ${focusY} L${x} ${y}`,stroke:'#829b91','stroke-dasharray':affected.get(key)>1?'4 4':'none'}));
+      node(key,x,y,x<360?'provider':`impact +${affected.get(key)}`,x<360?'#f2f6f4':'#ffedcf');
+    }
+  }
+  column(providers,112);column(affected.keys(),608);node(id,360,focusY,'selected','#bdf6cb');map.append(graph);
+  const h=health.get(id);
+  card(detail,text('h2',id),text('p',[current.group,current.type,current.status].filter(Boolean).join(' · '),'muted'),
+    text('p',current.summary),text('strong',h.state.toUpperCase(),h.state),text('p',h.evidence||'No observation'),
+    text('small',h.at?new Date(h.at*1000).toLocaleString():''),text('h3','Recovery'),text('p',current.recovery),text('small',`Owner: ${current.owner}`));
+  for(const e of edges.filter(e=>e.from===id||e.to===id))card(detail,text('strong',`${e.from} → ${e.to}`),text('p',e.relationship||'depends on'));
+}
+$('target').onchange=draw;
+function work(){
+  const claims=$('claims'),requests=$('requests');claims.replaceChildren();requests.replaceChildren();$('jobs').replaceChildren();
+  if('external' in data){claims.append(text('pre',data.external));requests.textContent='Use the authority inbox.';return}
+  for(const job of data.jobs){
+    $('jobs').append(new Option(job.brief,job.id));
+    if(!['waiting','active'].includes(job.state))continue;
+    const status=job.state==='waiting'?`Waiting on ${job.blockers||'start'}`:job.seconds<=0?'Expired · held':`${Math.ceil(job.seconds/60)} min left`;
+    const button=text('button',job.id);button.onclick=()=>{$('handoff').elements[0].value=job.id;$('handoff').requestSubmit()};
+    card(claims,button,text('p',`${job.owner} · ${status}`,job.seconds<300&&job.state==='active'?'failed':job.state),text('strong',job.brief),text('p',job.paths));
+  }
+  if(!claims.childElementCount)claims.textContent='No open claims.';
+  for(const r of data.requests)card(requests,text('strong',`${r.sender} → ${r.recipient}`),text('p',r.body));
+  if(!data.requests.length)requests.textContent='No waiting requests.';
+}
+for(const view of ['find','inbox','handoff'])$(view).onsubmit=async e=>{
+  e.preventDefault();
+  const out=$(view==='find'?'results':view==='inbox'?'mail':'document');out.replaceChildren();
+  try{
+    const result=await api(view,e.target.elements[0].value);
+    if(view!=='find'){out.textContent=result||'Nothing to show.';return}
+    $('source').textContent=`${result.backend} · ${result.evidence.length} results`;
+    for(const c of result.evidence)card(out,text('strong',c.path),text('pre',c.match_status==='stale'?'Stale · reindex before citing':c.text),
+      text('small',`${c.match_status} · ${c.start}–${c.end} · ${c.revision}`));
+  }catch(err){showError(err)}
+};
+async function refresh(){
+  try{
+    data=await api('board');
+    systems=new Map(data.graph.components.map(c=>[c.id,c]));health=new Map(data.health.map(h=>[h.id,h]));
+    const old=$('target').value;
+    $('target').replaceChildren(...Array.from(systems.keys(),id=>new Option(id,id)));
+    if(systems.has(old))$('target').value=old;
+    draw();work();$('pulse').textContent='Local · '+new Date().toLocaleTimeString();
+  }catch(err){$('pulse').textContent='Disconnected';showError(err)}
+  setTimeout(refresh,15000);
+}
+refresh();
+</script>
+</body>
+</html>
