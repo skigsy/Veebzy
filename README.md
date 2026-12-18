@@ -123,9 +123,9 @@ Try Veebzy's [backup walkthrough](docs/walkthrough.md#test-a-sample-restore). Re
 Read https://github.com/skigsy/Veebzy/blob/main/INSTALL.md (or local INSTALL.md if cloned)
 and help me set up Veebzy. Use the fast-path solo setup unless I ask for team or ops features.
 Walk through one real task with me. Ask which folders you can inspect, what already works
-and what needs approval. Prefer a verified prebuilt release binary over installing a compiler.
-Show me the smallest useful change and the files it affects. Wait for my approval, then make
-that change and show me what a fresh chat can pick up without this conversation.
+and what needs approval. Show me the smallest useful change and the files it affects.
+Wait for my approval, then make that change and show me what a fresh chat can pick up
+without this conversation.
 ```
 
 Try your [setup](INSTALL.md) on the next job. If you still have to explain where approvals live, fix that before you automate anything.

@@ -43,21 +43,17 @@ walkthrough as such. A link check alone cannot establish approval.
 
 ## When a binary is needed
 
-1. Prefer a trusted existing binary or an official GitHub Release binary for the
-   user's OS and architecture, verified against the release `SHA256SUMS.txt`
-   before running it. Skip Git, Rust and C++ toolchain checks whenever a
-   verified release binary is available.
-2. Only if no matching release binary is available, check the OS, processor,
-   disk space, Rust, Cargo, Git and native build tools with read-only commands.
-   Identify missing prerequisites plainly and ask before any machine-wide
-   changes. With approval, obtain the source (from the current checkout, `git`
-   or a GitHub source archive) and build with `cargo build --release --locked`,
-   defaulting `CARGO_TARGET_DIR` to `%LOCALAPPDATA%\Veebzy\build-cache` on
-   Windows or `~/.cache/veebzy-build` on macOS and Linux unless the user names
-   another build cache. Use its `release/veebzy` (`.exe` on Windows) and run
-   commands for the user. For a terminal-only conversation, `veebzy guide`
-   offers the same choices; it prints a suggested instruction rather than
-   editing a file.
+Prefer a trusted existing local binary. Otherwise check the OS, processor,
+disk space, Rust, Cargo, Git and native build tools with read-only commands.
+Identify missing prerequisites plainly and ask before any machine-wide
+changes. With approval, obtain the source (from the current checkout, `git`
+or a GitHub source archive) and build with `cargo build --release --locked`,
+defaulting `CARGO_TARGET_DIR` to `%LOCALAPPDATA%\Veebzy\build-cache` on
+Windows or `~/.cache/veebzy-build` on macOS and Linux unless the user names
+another build cache. Use its `release/veebzy` (`.exe` on Windows) and run
+commands for the user. For a terminal-only conversation, `veebzy guide`
+offers the same choices; it prints a suggested instruction rather than
+editing a file.
 
 ## Fast-path solo setup (default)
 
