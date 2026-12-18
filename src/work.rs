@@ -121,6 +121,11 @@ pub enum Work {
         id: String,
         owner: String,
         evidence: String,
+        /// Registered or adopted system whose current passing verify satisfies hard proof;
+        /// adds to any systems matched from the claimed paths
+        #[arg(long, value_name = "SYSTEM")]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        verify: Option<String>,
     },
     /// Retire a stopped or waiting request without satisfying dependencies
     Cancel {
@@ -600,8 +605,14 @@ pub(super) fn check_active_job(
 }
 
 /// Hard-proof closure: every registered or adopted system matching a claimed
-/// scope needs a current passing verify recorded during this job's ownership.
-fn require_verified_closure(db: &Connection, id: &str) -> Result<()> {
+/// scope, plus any system named with `--verify`, needs a current passing verify
+/// recorded during this job's ownership.
+fn require_verified_closure(
+    db: &Connection,
+    id: &str,
+    explicit: Option<&str>,
+    workspace_requires: bool,
+) -> Result<()> {
     let scopes = paths(db, id)?;
     let systems: Vec<String> = lines(db, "SELECT id FROM systems ORDER BY id", [])?;
     let mut matched = std::collections::BTreeSet::new();
@@ -616,6 +627,18 @@ fn require_verified_closure(db: &Connection, id: &str) -> Result<()> {
                 matched.insert(system.clone());
             }
         }
+    }
+    if let Some(name) = explicit {
+        let name = name.trim();
+        ensure!(
+            !name.is_empty(),
+            "provide a verify system name for --verify"
+        );
+        ensure!(
+            systems.iter().any(|system| system == name),
+            "unknown verify system {name}. Register or adopt it first, or check the exact name with veebzy report"
+        );
+        matched.insert(name.to_owned());
     }
     ensure!(
         !matched.is_empty(),
@@ -667,9 +690,19 @@ fn require_verified_closure(db: &Connection, id: &str) -> Result<()> {
         fixes.push(format!("veebzy verify {system} -- COMMAND"));
         problems.push(format!("{system}: {reason}"));
     }
+    let reason = if workspace_requires {
+        "hard proof is on (work.require_verify)"
+    } else {
+        "hard proof is on for this job via --verify"
+    };
+    let disable = if workspace_requires {
+        " Remove work.require_verify from .veebzy/config.json only if this workspace no longer wants hard proof."
+    } else {
+        ""
+    };
     ensure!(
         problems.is_empty(),
-        "hard proof is on (work.require_verify), so work done stays blocked:\n  {}\nRun {}, then retry. Remove work.require_verify from .veebzy/config.json only if this workspace no longer wants hard proof.",
+        "{reason}, so work done stays blocked:\n  {}\nRun {}, then retry.{disable}",
         problems.join("\n  "),
         fixes.join(" and ")
     );
@@ -678,6 +711,10 @@ fn require_verified_closure(db: &Connection, id: &str) -> Result<()> {
 
 pub fn run(db: &mut Connection, root: &Path, cmd: Work) -> Result<()> {
     use Work::*;
+    let explicit_verify = match &cmd {
+        Done { verify, .. } => verify.clone(),
+        _ => None,
+    };
     let work = setup::load(root)?.work;
     let require_verify = matches!(
         work,
@@ -1027,8 +1064,13 @@ pub fn run(db: &mut Connection, root: &Path, cmd: Work) -> Result<()> {
                             "write what finished at the top of {} before closing. Put checks under ## Verification and the next action under ## Next",
                             handoff::active(id)
                         );
-                        if require_verify {
-                            require_verified_closure(&tx, id)?;
+                        if require_verify || explicit_verify.is_some() {
+                            require_verified_closure(
+                                &tx,
+                                id,
+                                explicit_verify.as_deref(),
+                                require_verify,
+                            )?;
                         }
                     }
                     handoff::archive_check(root, id)?;

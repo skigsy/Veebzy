@@ -44,6 +44,15 @@ verify. Because the automation policy fingerprint includes `plan.work`,
 enabling the switch changes the fingerprint and requires owner reapproval
 before enrolled automation runs.
 
+`work done ... --verify NAME` names one registered or adopted system
+explicitly. The named system joins any systems matched from the claimed
+paths; it never replaces them, so the flag cannot bypass a matched check and
+lets an unmapped claim name its proof system. Passing `--verify` runs the
+same gate for that job even when the workspace switch is off, with a
+per-job message instead of the workspace policy note. An unknown or blank
+name is refused. The MCP `work_done` tool exposes `verify` as an optional
+string argument.
+
 ### Evidence, citations, and snapshots
 
 Schema 6 records file fingerprints when a job acquires ownership, not when

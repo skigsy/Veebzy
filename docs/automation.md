@@ -155,9 +155,12 @@ provide the worker command as `bridge`. It receives `op: "work"` and has
    A local worker needs no JSON reply. Its handoff moves to `Handoffs/done/`;
    there's no app thread to archive. If the workspace sets
    `work.require_verify`, run a current `veebzy verify` for every matched
-   project system after taking ownership or closure is refused. Enabling that
-   setting changes the policy fingerprint, so inspect and approve automation
-   again before running it.
+   project system after taking ownership or closure is refused. A worker
+   whose claimed paths match no registered or adopted system can pass
+   `--verify NAME` to `work done` to name the system whose current passing
+   verify supplies proof; it adds to matched systems and never replaces them.
+   Enabling the workspace setting changes the policy fingerprint, so inspect
+   and approve automation again before running it.
 
 For an app bridge, exit zero and return one JSON object on stdout. Hooks
 and bridge operations have a 30-second deadline each. Detach long-lived

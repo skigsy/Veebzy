@@ -207,9 +207,9 @@ const WRITES: &[Tool] = &[
     },
     Tool {
         name: "work_done",
-        description: "Close verified work once Handoffs/ID.md states what finished.",
+        description: "Close verified work once Handoffs/ID.md states what finished. Optional verify names a registered or adopted system whose passing verify satisfies hard proof for claims with no matched system; it never replaces systems already matched from claimed paths.",
         args: &["id", "owner", "evidence"],
-        optional: &[],
+        optional: &["verify"],
         command: &["work", "done"],
     },
     Tool {
@@ -420,6 +420,7 @@ fn call(server: &Server, params: &Value) -> std::result::Result<Value, String> {
         }
     }
     let mut opt_keep: Option<String> = None;
+    let mut opt_verify: Option<String> = None;
     for arg in tool.optional {
         if let Some(val) = arguments.and_then(|m| m.get(*arg))
             && !val.is_null()
@@ -430,6 +431,8 @@ fn call(server: &Server, params: &Value) -> std::result::Result<Value, String> {
                 .ok_or_else(|| format!("{name} argument {arg} must be a non-empty string"))?;
             if *arg == "keep" {
                 opt_keep = Some(s.to_string());
+            } else if *arg == "verify" {
+                opt_verify = Some(s.to_string());
             } else {
                 args.push(s.to_string());
             }
@@ -455,6 +458,9 @@ fn call(server: &Server, params: &Value) -> std::result::Result<Value, String> {
         for part in keep.split(',').map(str::trim).filter(|s| !s.is_empty()) {
             command.arg(format!("--keep={part}"));
         }
+    }
+    if let Some(verify) = opt_verify {
+        command.arg("--verify").arg(verify);
     }
     if !args.is_empty() {
         command.arg("--").args(&args);

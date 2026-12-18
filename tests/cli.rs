@@ -2501,6 +2501,212 @@ fn work_done_hard_proof_gate_requires_current_matching_verify() {
 }
 
 #[test]
+fn work_done_verify_flag_supplies_proof_without_bypassing_matched_systems() {
+    let (t, w) = workspace();
+    let site = t.path().join("site");
+    let api = t.path().join("api");
+    fs::create_dir_all(&site).unwrap();
+    fs::create_dir_all(&api).unwrap();
+    fs::write(site.join("README.md"), "# Site\n").unwrap();
+    fs::write(api.join("README.md"), "# API\n").unwrap();
+    let exe = env!("CARGO_BIN_EXE_veebzy");
+    ok(&w, &["adopt", site.to_str().unwrap(), "alice", "--apply"]);
+    ok(&w, &["adopt", api.to_str().unwrap(), "alice", "--apply"]);
+    fs::create_dir_all(w.join("Projects/docs")).unwrap();
+    fs::write(w.join("Projects/docs/notes.md"), "Draft\n").unwrap();
+
+    // With the workspace toggle off, --verify opts this one job into hard proof.
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "opt-in",
+            "a",
+            "Projects/docs",
+            "--brief",
+            "Opt-in proof",
+        ],
+    );
+    handoff(&w, "opt-in", "# Opt-in proof\n\nDrafted.\n");
+    let no_verify = failure(
+        &w,
+        &[
+            "work",
+            "done",
+            "opt-in",
+            "a",
+            "looks good",
+            "--verify",
+            "site",
+        ],
+    );
+    assert!(
+        no_verify.contains("hard proof is on for this job via --verify")
+            && no_verify.contains("site: no verify recorded"),
+        "{no_verify}"
+    );
+    assert!(w.join("Handoffs/opt-in.md").is_file());
+    assert!(ok(&w, &["work", "status"]).contains("opt-in"));
+    let unknown = failure(
+        &w,
+        &[
+            "work",
+            "done",
+            "opt-in",
+            "a",
+            "looks good",
+            "--verify",
+            "nope",
+        ],
+    );
+    assert!(unknown.contains("unknown verify system nope"), "{unknown}");
+    let blank = failure(
+        &w,
+        &[
+            "work",
+            "done",
+            "opt-in",
+            "a",
+            "looks good",
+            "--verify",
+            "   ",
+        ],
+    );
+    assert!(blank.contains("provide a verify system name"), "{blank}");
+    assert!(w.join("Handoffs/opt-in.md").is_file());
+    ok(&w, &["verify", "site", "--", exe, "--version"]);
+    let opened = ok(
+        &w,
+        &[
+            "work",
+            "done",
+            "opt-in",
+            "a",
+            "verify site exit 0",
+            "--verify",
+            "site",
+        ],
+    );
+    assert!(
+        opened.contains("Opt-in proof") && opened.contains("done"),
+        "{opened}"
+    );
+    assert!(!w.join("Handoffs/opt-in.md").exists() && w.join("Handoffs/done/opt-in.md").is_file());
+
+    // With the workspace toggle on, --verify lets an unmapped claim name its proof system.
+    let config_path = w.join(".veebzy/config.json");
+    let mut config: serde_json::Value =
+        serde_json::from_slice(&fs::read(&config_path).unwrap()).unwrap();
+    config["work"]["require_verify"] = serde_json::json!(true);
+    fs::write(&config_path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "mapped-none",
+            "b",
+            "Projects/docs",
+            "--brief",
+            "Named proof",
+        ],
+    );
+    handoff(&w, "mapped-none", "# Named proof\n\nDrafted.\n");
+    let without = failure(&w, &["work", "done", "mapped-none", "b", "done"]);
+    assert!(
+        without.contains("no registered or adopted system covers"),
+        "{without}"
+    );
+    {
+        let db = rusqlite::Connection::open(w.join(".veebzy/state.sqlite")).unwrap();
+        db.execute(
+            "UPDATE observations SET at=unixepoch()-60 WHERE system='site'",
+            [],
+        )
+        .unwrap();
+    }
+    let predates = failure(
+        &w,
+        &[
+            "work",
+            "done",
+            "mapped-none",
+            "b",
+            "done",
+            "--verify",
+            "site",
+        ],
+    );
+    assert!(
+        predates.contains("site: latest ok verify predates this job's ownership start"),
+        "{predates}"
+    );
+    assert!(w.join("Handoffs/mapped-none.md").is_file());
+    ok(&w, &["verify", "site", "--", exe, "--version"]);
+    let named = ok(
+        &w,
+        &[
+            "work",
+            "done",
+            "mapped-none",
+            "b",
+            "verify site exit 0",
+            "--verify",
+            "site",
+        ],
+    );
+    assert!(
+        named.contains("Named proof") && named.contains("done"),
+        "{named}"
+    );
+
+    // --verify adds to matched systems and never lets a job skip a failing matched system.
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "two",
+            "m",
+            "site",
+            "api",
+            "--brief",
+            "Two systems",
+        ],
+    );
+    handoff(&w, "two", "# Two systems\n\nDone.\n");
+    ok(&w, &["verify", "site", "--", exe, "--version"]);
+    failure(&w, &["verify", "api", "--", exe, "find"]);
+    let bypass = failure(
+        &w,
+        &["work", "done", "two", "m", "looks good", "--verify", "site"],
+    );
+    assert!(
+        bypass.contains("api: latest verify is failed") && !bypass.contains("site:"),
+        "{bypass}"
+    );
+    assert!(w.join("Handoffs/two.md").is_file());
+    ok(&w, &["verify", "api", "--", exe, "--version"]);
+    let both = ok(
+        &w,
+        &[
+            "work",
+            "done",
+            "two",
+            "m",
+            "verify site and api",
+            "--verify",
+            "site",
+        ],
+    );
+    assert!(
+        both.contains("Two systems") && both.contains("done"),
+        "{both}"
+    );
+}
+
+#[test]
 fn mcp_work_done_honors_the_hard_proof_gate() {
     use serde_json::{Value, json};
     use std::{io::Write, process::Stdio};
@@ -2524,7 +2730,7 @@ fn mcp_work_done_honors_the_hard_proof_gate() {
         "mcp-gate",
         "# MCP gate\n\nReady to close.\n\n## Next\n\nClose after verify.\n",
     );
-    let close = |evidence: &str| -> Value {
+    let close = |id: &str, evidence: &str, verify: Option<&str>| -> Value {
         let mut child = Command::new(env!("CARGO_BIN_EXE_veebzy"))
             .current_dir(&w)
             .args(["mcp", "--allow-work-writes"])
@@ -2533,18 +2739,22 @@ fn mcp_work_done_honors_the_hard_proof_gate() {
             .spawn()
             .unwrap();
         let mut input = child.stdin.take().unwrap();
+        let mut arguments = json!({"id": id, "owner": "alice", "evidence": evidence});
+        if let Some(system) = verify {
+            arguments["verify"] = json!(system);
+        }
         let request = json!({
             "jsonrpc": "2.0",
             "id": 1,
             "method": "tools/call",
-            "params": {"name": "work_done", "arguments": {"id": "mcp-gate", "owner": "alice", "evidence": evidence}}
+            "params": {"name": "work_done", "arguments": arguments}
         });
         writeln!(input, "{request}").unwrap();
         drop(input);
         let out = String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap();
         serde_json::from_str(out.lines().next().unwrap()).unwrap()
     };
-    let refused = close("looks good");
+    let refused = close("mcp-gate", "looks good", None);
     assert_eq!(refused["result"]["isError"], true, "{refused}");
     let text = refused["result"]["content"][0]["text"].as_str().unwrap();
     assert!(
@@ -2564,10 +2774,69 @@ fn mcp_work_done_honors_the_hard_proof_gate() {
             "--version",
         ],
     );
-    let accepted = close("verify site exit 0");
+    let accepted = close("mcp-gate", "verify site exit 0", None);
     assert_eq!(accepted["result"]["isError"], false, "{accepted}");
     assert!(!w.join("Handoffs/mcp-gate.md").exists());
     assert!(w.join("Handoffs/done/mcp-gate.md").is_file());
+
+    // The optional verify argument lets an unmapped claim name a registered system.
+    fs::create_dir_all(w.join("Projects/docs")).unwrap();
+    fs::write(w.join("Projects/docs/notes.md"), "Draft\n").unwrap();
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "mcp-unmapped",
+            "alice",
+            "Projects/docs",
+            "--brief",
+            "MCP unmapped",
+        ],
+    );
+    handoff(&w, "mcp-unmapped", "# MCP unmapped\n\nReady.\n");
+    {
+        let db = rusqlite::Connection::open(w.join(".veebzy/state.sqlite")).unwrap();
+        db.execute(
+            "UPDATE observations SET at=unixepoch()-60 WHERE system='site'",
+            [],
+        )
+        .unwrap();
+    }
+    let stale_match = close("mcp-unmapped", "looks good", Some("site"));
+    assert_eq!(stale_match["result"]["isError"], true, "{stale_match}");
+    let text = stale_match["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap();
+    assert!(
+        text.contains("hard proof is on")
+            && text.contains("site: latest ok verify predates this job's ownership start"),
+        "{text}"
+    );
+    assert!(w.join("Handoffs/mcp-unmapped.md").is_file());
+    let unknown = close("mcp-unmapped", "looks good", Some("nope"));
+    assert_eq!(unknown["result"]["isError"], true, "{unknown}");
+    let text = unknown["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("unknown verify system nope"), "{text}");
+    assert!(w.join("Handoffs/mcp-unmapped.md").is_file());
+
+    ok(
+        &w,
+        &[
+            "verify",
+            "site",
+            "--",
+            env!("CARGO_BIN_EXE_veebzy"),
+            "--version",
+        ],
+    );
+    let accepted_named = close("mcp-unmapped", "verify site exit 0", Some("site"));
+    assert_eq!(
+        accepted_named["result"]["isError"], false,
+        "{accepted_named}"
+    );
+    assert!(!w.join("Handoffs/mcp-unmapped.md").exists());
+    assert!(w.join("Handoffs/done/mcp-unmapped.md").is_file());
 }
 
 fn update_plan(w: &Path, options: &[&str]) -> serde_json::Value {
