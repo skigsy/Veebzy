@@ -6,14 +6,23 @@ use anyhow::bail;
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use std::collections::BTreeMap;
 
-#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "backend", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Backend {
-    #[default]
-    Local,
+    Local {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        require_verify: bool,
+    },
     Command {
         command: Vec<String>,
     },
+}
+impl Default for Backend {
+    fn default() -> Self {
+        Self::Local {
+            require_verify: false,
+        }
+    }
 }
 #[derive(Subcommand, serde::Serialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
@@ -590,9 +599,93 @@ pub(super) fn check_active_job(
     Ok(state)
 }
 
+/// Hard-proof closure: every registered or adopted system matching a claimed
+/// scope needs a current passing verify recorded during this job's ownership.
+fn require_verified_closure(db: &Connection, id: &str) -> Result<()> {
+    let scopes = paths(db, id)?;
+    let systems: Vec<String> = lines(db, "SELECT id FROM systems ORDER BY id", [])?;
+    let mut matched = std::collections::BTreeSet::new();
+    for scope in &scopes {
+        for system in &systems {
+            let lower = system.to_lowercase();
+            if *scope == lower
+                || scope
+                    .strip_prefix(&lower)
+                    .is_some_and(|rest| rest.starts_with('/'))
+            {
+                matched.insert(system.clone());
+            }
+        }
+    }
+    ensure!(
+        !matched.is_empty(),
+        "hard proof is on (work.require_verify), but no registered or adopted system covers the claimed paths: {}. Adopt or register the project, or remove work.require_verify from .veebzy/config.json",
+        scopes.join(", ")
+    );
+    let (start, started): (Option<i64>, Option<String>) = db.query_row(
+        "SELECT max(at), datetime(max(at),'unixepoch') FROM events WHERE job=? AND action IN ('claimed','start')",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let start = start.context("missing ownership start for hard proof")?;
+    let started = started.unwrap_or_default();
+    let mut problems = Vec::new();
+    let mut fixes = Vec::new();
+    for system in &matched {
+        let latest: Option<(String, String, i64, i64, bool, String)> = db
+            .query_row(
+                "SELECT o.state, o.evidence, o.at, s.minutes, o.at + s.minutes*60 > unixepoch(), datetime(o.at,'unixepoch')
+                 FROM observations o JOIN systems s ON s.id=o.system WHERE o.system=?
+                 ORDER BY o.at DESC, o.id DESC LIMIT 1",
+                [system],
+                |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((state, evidence, at, minutes, current, when)) = latest else {
+            fixes.push(format!("veebzy verify {system} -- COMMAND"));
+            problems.push(format!("{system}: no verify recorded"));
+            continue;
+        };
+        let reason = if state != "ok" {
+            format!("latest verify is {state} at {when} UTC ({evidence})")
+        } else if at < start {
+            format!("latest ok verify predates this job's ownership start at {started} UTC")
+        } else if !current {
+            format!("latest ok verify is stale for its {minutes}-minute check window")
+        } else {
+            continue;
+        };
+        fixes.push(format!("veebzy verify {system} -- COMMAND"));
+        problems.push(format!("{system}: {reason}"));
+    }
+    ensure!(
+        problems.is_empty(),
+        "hard proof is on (work.require_verify), so work done stays blocked:\n  {}\nRun {}, then retry. Remove work.require_verify from .veebzy/config.json only if this workspace no longer wants hard proof.",
+        problems.join("\n  "),
+        fixes.join(" and ")
+    );
+    Ok(())
+}
+
 pub fn run(db: &mut Connection, root: &Path, cmd: Work) -> Result<()> {
     use Work::*;
-    if let Backend::Command { command } = setup::load(root)?.work {
+    let work = setup::load(root)?.work;
+    let require_verify = matches!(
+        work,
+        Backend::Local {
+            require_verify: true
+        }
+    );
+    if let Backend::Command { command } = work {
         ensure!(
             !matches!(
                 cmd,
@@ -934,6 +1027,9 @@ pub fn run(db: &mut Connection, root: &Path, cmd: Work) -> Result<()> {
                             "write what finished at the top of {} before closing. Put checks under ## Verification and the next action under ## Next",
                             handoff::active(id)
                         );
+                        if require_verify {
+                            require_verified_closure(&tx, id)?;
+                        }
                     }
                     handoff::archive_check(root, id)?;
                     let state = if done { "done" } else { "cancelled" };

@@ -2230,6 +2230,346 @@ fn handoff_file_for_every_job() {
         );
     }
 }
+#[test]
+fn handoff_show_and_brief_keep_long_next_lines() {
+    let (_t, w) = workspace();
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "long",
+            "a",
+            "Projects/docs",
+            "--brief",
+            "Long next",
+        ],
+    );
+    let next = format!(
+        "Run `veebzy work done long a \"{}\"` after checking the archive.",
+        "detail-".repeat(40)
+    );
+    assert!(next.chars().count() > 320);
+    handoff(
+        &w,
+        "long",
+        &format!("# Long next\n\nReady to close.\n\n## Next\n\n{next}\n"),
+    );
+    ok(&w, &["work", "checkpoint", "long", "a", "ready"]);
+    let shown = ok(&w, &["work", "show", "long"]);
+    assert!(shown.contains(&format!("Next: {next}")), "{shown}");
+    let brief = ok(&w, &["brief"]);
+    assert!(brief.contains(&format!("next: {next}")), "{brief}");
+}
+
+#[test]
+fn init_apply_prints_plan_once() {
+    let temp = tempdir().unwrap();
+    let root = temp.path();
+    let fresh = ok(root, &["init", "fresh", "--apply"]);
+    assert_eq!(fresh.matches("\"attached\": false").count(), 1, "{fresh}");
+    assert_eq!(fresh.matches("new folder").count(), 1, "{fresh}");
+    assert!(!fresh.contains("Preview only"), "{fresh}");
+    assert!(fresh.contains("Ready"));
+
+    let existing = root.join("existing");
+    fs::create_dir(&existing).unwrap();
+    fs::write(existing.join("AGENTS.md"), "Owner instructions\n").unwrap();
+    let attached = ok(&existing, &["init", ".", "--apply"]);
+    assert_eq!(
+        attached
+            .matches("create .veebzy with the local CLI")
+            .count(),
+        1,
+        "{attached}"
+    );
+    assert!(attached.contains("Ready"));
+    assert!(existing.join(".veebzy/state.sqlite").is_file());
+}
+
+#[test]
+fn work_done_hard_proof_gate_requires_current_matching_verify() {
+    let (t, w) = workspace();
+    let site = t.path().join("site");
+    let api = t.path().join("api");
+    fs::create_dir_all(&site).unwrap();
+    fs::create_dir_all(&api).unwrap();
+    fs::write(site.join("README.md"), "# Site\n").unwrap();
+    fs::write(api.join("README.md"), "# API\n").unwrap();
+    let exe = env!("CARGO_BIN_EXE_veebzy");
+    ok(
+        &w,
+        &[
+            "adopt",
+            site.to_str().unwrap(),
+            "alice",
+            "--minutes",
+            "2",
+            "--apply",
+        ],
+    );
+    ok(
+        &w,
+        &[
+            "adopt",
+            api.to_str().unwrap(),
+            "alice",
+            "--minutes",
+            "2",
+            "--apply",
+        ],
+    );
+
+    // The default config still closes with ordinary evidence and keeps its JSON shape.
+    let config_path = w.join(".veebzy/config.json");
+    let mut config: serde_json::Value =
+        serde_json::from_slice(&fs::read(&config_path).unwrap()).unwrap();
+    assert_eq!(config["work"], serde_json::json!({"backend": "local"}));
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "plain",
+            "a",
+            "site",
+            "--brief",
+            "Plain close",
+        ],
+    );
+    handoff(&w, "plain", "# Plain close\n\nDone without verify.\n");
+    let default_done = ok(&w, &["work", "done", "plain", "a", "looks fine"]);
+    assert!(
+        default_done.contains("Plain close") && default_done.contains("done"),
+        "{default_done}"
+    );
+
+    // Opt the workspace into hard proof.
+    config["work"]["require_verify"] = serde_json::json!(true);
+    fs::write(&config_path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+
+    // A scope with no matching registered or adopted system cannot close.
+    fs::create_dir_all(w.join("Projects/docs")).unwrap();
+    fs::write(w.join("Projects/docs/notes.md"), "Draft\n").unwrap();
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "loose",
+            "a",
+            "Projects/docs",
+            "--brief",
+            "Loose docs",
+        ],
+    );
+    handoff(&w, "loose", "# Loose docs\n\nDrafted.\n");
+    let unrouted = failure(&w, &["work", "done", "loose", "a", "done"]);
+    assert!(
+        unrouted.contains("hard proof")
+            && unrouted.contains("projects/docs")
+            && unrouted.contains("work.require_verify"),
+        "{unrouted}"
+    );
+    assert!(ok(&w, &["work", "status"]).contains("loose"));
+    assert!(w.join("Handoffs/loose.md").is_file());
+    ok(&w, &["work", "cancel", "loose", "a", "unrouted"]);
+
+    // A matched system needs its own verify: missing, failed, then passing.
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "gated",
+            "g",
+            "site",
+            "--brief",
+            "Gated change",
+        ],
+    );
+    handoff(&w, "gated", "# Gated change\n\nUpdated the site.\n");
+    let missing = failure(&w, &["work", "done", "gated", "g", "looks good"]);
+    assert!(
+        missing.contains("hard proof")
+            && missing.contains("site: no verify recorded")
+            && missing.contains("veebzy verify site -- COMMAND"),
+        "{missing}"
+    );
+    assert!(w.join("Handoffs/gated.md").is_file());
+    failure(&w, &["verify", "site", "--", exe, "find"]);
+    let failed = failure(&w, &["work", "done", "gated", "g", "looks good"]);
+    assert!(
+        failed.contains("site: latest verify is failed") && failed.contains("exit 2"),
+        "{failed}"
+    );
+    assert!(w.join("Handoffs/gated.md").is_file());
+    ok(&w, &["verify", "site", "--", exe, "--version"]);
+    let closed = ok(&w, &["work", "done", "gated", "g", "verify site exit 0"]);
+    assert!(
+        closed.contains("Gated change") && closed.contains("done"),
+        "{closed}"
+    );
+    assert!(!w.join("Handoffs/gated.md").exists() && w.join("Handoffs/done/gated.md").is_file());
+
+    // A passing verify from before this job started does not count.
+    ok(
+        &w,
+        &[
+            "work", "claim", "oldpass", "o", "site", "--brief", "Old pass",
+        ],
+    );
+    handoff(&w, "oldpass", "# Old pass\n\nDone.\n");
+    {
+        let db = rusqlite::Connection::open(w.join(".veebzy/state.sqlite")).unwrap();
+        db.execute(
+            "UPDATE observations SET at=unixepoch()-60 WHERE system='site'",
+            [],
+        )
+        .unwrap();
+    }
+    let predates = failure(&w, &["work", "done", "oldpass", "o", "looks good"]);
+    assert!(predates.contains("predates this job"), "{predates}");
+    assert!(w.join("Handoffs/oldpass.md").is_file());
+    ok(&w, &["verify", "site", "--", exe, "--version"]);
+    ok(&w, &["work", "done", "oldpass", "o", "verify site exit 0"]);
+
+    // An ok verify older than the system's check window is stale and must be refreshed.
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "stale",
+            "s",
+            "site",
+            "--brief",
+            "Stale pass",
+        ],
+    );
+    handoff(&w, "stale", "# Stale pass\n\nDone.\n");
+    {
+        let db = rusqlite::Connection::open(w.join(".veebzy/state.sqlite")).unwrap();
+        db.execute(
+            "UPDATE events SET at=unixepoch()-240 WHERE job='stale' AND action='claimed'",
+            [],
+        )
+        .unwrap();
+        db.execute(
+            "UPDATE observations SET at=unixepoch()-130 WHERE system='site'",
+            [],
+        )
+        .unwrap();
+    }
+    let stale = failure(&w, &["work", "done", "stale", "s", "looks good"]);
+    assert!(
+        stale.contains("site: latest ok verify is stale") && stale.contains("2-minute"),
+        "{stale}"
+    );
+    ok(&w, &["verify", "site", "--", exe, "--version"]);
+    ok(&w, &["work", "done", "stale", "s", "verify site exit 0"]);
+
+    // Every matched system must pass.
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "multi",
+            "m",
+            "site",
+            "api",
+            "--brief",
+            "Both projects",
+        ],
+    );
+    handoff(&w, "multi", "# Both projects\n\nDone.\n");
+    ok(&w, &["verify", "site", "--", exe, "--version"]);
+    let missing_api = failure(&w, &["work", "done", "multi", "m", "looks good"]);
+    assert!(
+        missing_api.contains("api: no verify recorded") && !missing_api.contains("site:"),
+        "{missing_api}"
+    );
+    assert!(w.join("Handoffs/multi.md").is_file());
+    ok(&w, &["verify", "api", "--", exe, "--version"]);
+    let multi = ok(&w, &["work", "done", "multi", "m", "verify site and api"]);
+    assert!(
+        multi.contains("Both projects") && multi.contains("done"),
+        "{multi}"
+    );
+    assert!(!w.join("Handoffs/multi.md").exists() && w.join("Handoffs/done/multi.md").is_file());
+}
+
+#[test]
+fn mcp_work_done_honors_the_hard_proof_gate() {
+    use serde_json::{Value, json};
+    use std::{io::Write, process::Stdio};
+    let (t, w) = workspace();
+    let site = t.path().join("site");
+    fs::create_dir_all(&site).unwrap();
+    fs::write(site.join("README.md"), "# Site\n").unwrap();
+    ok(&w, &["adopt", site.to_str().unwrap(), "alice", "--apply"]);
+    let config_path = w.join(".veebzy/config.json");
+    let mut config: Value = serde_json::from_slice(&fs::read(&config_path).unwrap()).unwrap();
+    config["work"]["require_verify"] = json!(true);
+    fs::write(&config_path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+    ok(
+        &w,
+        &[
+            "work", "claim", "mcp-gate", "alice", "site", "--brief", "MCP gate",
+        ],
+    );
+    handoff(
+        &w,
+        "mcp-gate",
+        "# MCP gate\n\nReady to close.\n\n## Next\n\nClose after verify.\n",
+    );
+    let close = |evidence: &str| -> Value {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_veebzy"))
+            .current_dir(&w)
+            .args(["mcp", "--allow-work-writes"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut input = child.stdin.take().unwrap();
+        let request = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "work_done", "arguments": {"id": "mcp-gate", "owner": "alice", "evidence": evidence}}
+        });
+        writeln!(input, "{request}").unwrap();
+        drop(input);
+        let out = String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap();
+        serde_json::from_str(out.lines().next().unwrap()).unwrap()
+    };
+    let refused = close("looks good");
+    assert_eq!(refused["result"]["isError"], true, "{refused}");
+    let text = refused["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains("hard proof is on") && text.contains("site: no verify recorded"),
+        "{text}"
+    );
+    assert!(w.join("Handoffs/mcp-gate.md").is_file());
+    assert!(ok(&w, &["work", "status"]).contains("mcp-gate"));
+
+    ok(
+        &w,
+        &[
+            "verify",
+            "site",
+            "--",
+            env!("CARGO_BIN_EXE_veebzy"),
+            "--version",
+        ],
+    );
+    let accepted = close("verify site exit 0");
+    assert_eq!(accepted["result"]["isError"], false, "{accepted}");
+    assert!(!w.join("Handoffs/mcp-gate.md").exists());
+    assert!(w.join("Handoffs/done/mcp-gate.md").is_file());
+}
+
 fn update_plan(w: &Path, options: &[&str]) -> serde_json::Value {
     let text = ok(w, &[&["update-plan"][..], options].concat());
     serde_json::from_str(&text).unwrap()

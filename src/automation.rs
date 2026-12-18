@@ -232,7 +232,7 @@ pub fn validate(plan: &setup::Plan) -> Result<()> {
     let mut ids = HashSet::new();
     for r in &p.routes {
         ensure!(
-            matches!(plan.work, work::Backend::Local),
+            matches!(plan.work, work::Backend::Local { .. }),
             "agent routes require the local work ledger"
         );
         ensure!(

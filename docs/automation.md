@@ -153,7 +153,11 @@ provide the worker command as `bridge`. It receives `op: "work"` and has
    handoff, then the verification receipt. Report blockers instead of claiming success.
 3. Run `work done JOB OWNER "verification evidence"` and exit successfully.
    A local worker needs no JSON reply. Its handoff moves to `Handoffs/done/`;
-   there's no app thread to archive.
+   there's no app thread to archive. If the workspace sets
+   `work.require_verify`, run a current `veebzy verify` for every matched
+   project system after taking ownership or closure is refused. Enabling that
+   setting changes the policy fingerprint, so inspect and approve automation
+   again before running it.
 
 For an app bridge, exit zero and return one JSON object on stdout. Hooks
 and bridge operations have a 30-second deadline each. Detach long-lived

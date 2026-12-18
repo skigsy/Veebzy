@@ -415,13 +415,13 @@ fn main() -> Result<()> {
             apply,
             preview,
         } => return setup::init(&destination, storage, apply, preview),
-        Action::Attach { destination, apply } => return setup::attach(&destination, apply),
+        Action::Attach { destination, apply } => return setup::attach(&destination, apply, true),
         Action::Inspect { folder } => return setup::inspect(folder.as_deref()),
         Action::Setup {
             destination,
             answers,
             apply,
-        } => return setup::install(&destination, serde_json::from_str(&answers)?, apply),
+        } => return setup::install(&destination, serde_json::from_str(&answers)?, apply, true),
         Action::Guide => return setup::guide(cli.root.as_deref().unwrap_or(&cwd)),
         Action::Catalog => return setup::catalog(),
         _ => {}
@@ -520,7 +520,7 @@ fn brief(root: &Path, db: &mut Connection) -> Result<()> {
     setup::projects(root, db)?;
     println!("Open work");
     work::run(db, root, work::Work::Status)?;
-    if !matches!(setup::load(root)?.work, work::Backend::Local) {
+    if !matches!(setup::load(root)?.work, work::Backend::Local { .. }) {
         println!("System health");
         return records::run(db, Action::Report);
     }

@@ -21,6 +21,29 @@ One machine owns a database. Immediate transactions serialize competing reservat
 
 A job is the unit of handoff. Its claim, messages and history live in the ledger. Its handoff is a Markdown file in Handoffs that any agent or person can read without the binary. The ledger records the file's SHA-256 at claim, checkpoint, snapshot, ordinary transfer, done and cancellation. A takeover with `--writer-stopped` preserves the earlier fingerprint so an interrupted draft stays visibly uncheckpointed. The template follows how real handoffs are written: a lead on what finished and changed, then Verification and Next. Closing requires a lead line in the handoff. Review approvals bound to a revision are deferred until real use calls for them. In practice most handoffs are a single short file that no one formally approves.
 
+### Optional hard-proof closure
+
+A local workspace can opt into `"require_verify": true` inside `"work"` in
+`.veebzy/config.json`, keeping `"backend": "local"`. The default is false and
+serializes as exactly `{"backend":"local"}`, so existing configs, automation
+fingerprints and upgrades do not change. With the switch on, `work done` maps
+each claimed scope to registered or adopted systems by ID prefix: `site` or
+`site/docs` matches system `site`, case-insensitively and only at a path
+boundary. A job with no matching system is refused. Every matched system must
+have a latest observation whose state is `ok`, whose `at` is at or after the
+job's ownership start (the latest `claimed` or `start` event), and whose
+`at + minutes * 60` is still in the future, the same freshness rule `report`
+uses. Failures name each system, its latest state and time, and the verify
+command to run. The gate runs inside the existing close transaction before
+archiving or changing state, and applies to CLI, MCP, remote clients and
+workers because they all call `work done` on the host. Schema version 8 is
+unchanged; external `command` work adapters and cancellation are outside the
+gate. It proves a real command passed during the job while current, not that
+the command tests the changed files or that files stayed unchanged after the
+verify. Because the automation policy fingerprint includes `plan.work`,
+enabling the switch changes the fingerprint and requires owner reapproval
+before enrolled automation runs.
+
 ### Evidence, citations, and snapshots
 
 Schema 6 records file fingerprints when a job acquires ownership, not when

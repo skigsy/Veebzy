@@ -50,7 +50,7 @@ impl Default for Plan {
             automation: None,
             sources: vec![],
             retrieval: None,
-            work: work::Backend::Local,
+            work: work::Backend::default(),
         }
     }
 }
@@ -259,7 +259,7 @@ pub fn guide(base: &Path) -> Result<()> {
         automation,
         ..Default::default()
     };
-    install(&dest, plan.clone(), false)?;
+    install(&dest, plan.clone(), false, true)?;
     let mut confirm = ask(
         "Create this workspace? Type yes for this plan, or storage to review backups and choose separate folders first",
         "no",
@@ -277,12 +277,12 @@ pub fn guide(base: &Path) -> Result<()> {
                         .map_err(anyhow::Error::msg)?,
                 );
             }
-            install(&dest, plan.clone(), false)?;
+            install(&dest, plan.clone(), false, true)?;
         }
         confirm = ask("Create this workspace as shown? Type yes to proceed", "no")?;
     }
     if matches!(confirm.to_ascii_lowercase().as_str(), "y" | "yes") {
-        install(&dest, plan, true)?
+        install(&dest, plan, true, false)?
     } else {
         println!("Setup cancelled.");
     }
@@ -309,7 +309,7 @@ pub fn init(root: &Path, storage: Vec<storage::Part>, apply: bool, preview: bool
     let mut maps = vec![];
     let mut projects = vec![];
     if existing {
-        attach(root, false)?;
+        attach(root, false, true)?;
         let folder = root.join("Projects");
         projects = scan(if folder.is_dir() { &folder } else { root })?;
         let mut candidates = vec![root.join("registry.json")];
@@ -341,7 +341,7 @@ pub fn init(root: &Path, storage: Vec<storage::Part>, apply: bool, preview: bool
             }
         }
     } else {
-        install(root, plan.clone(), false)?;
+        install(root, plan.clone(), false, true)?;
     }
     let mut names = HashSet::new();
     for dir in &projects {
@@ -376,9 +376,9 @@ pub fn init(root: &Path, storage: Vec<storage::Part>, apply: bool, preview: bool
         return Ok(());
     }
     if existing {
-        attach(root, true)?;
+        attach(root, true, false)?;
     } else {
-        install(root, plan, true)?;
+        install(root, plan, true, false)?;
     }
     let mut db = connect(&root.join(DB), false)?;
     if !projects.is_empty() || !maps.is_empty() {
@@ -660,7 +660,7 @@ fn record(root: &Path, files: &[(String, String)]) -> Result<()> {
     fs::write(root.join(MANIFEST), serde_json::to_string_pretty(&digests)?)?;
     Ok(())
 }
-pub fn install(root: &Path, mut plan: Plan, apply: bool) -> Result<()> {
+pub fn install(root: &Path, mut plan: Plan, apply: bool, announce: bool) -> Result<()> {
     ensure!(!plan.attached, "use attach for an existing folder");
     automation::validate(&plan)?;
     ensure!(
@@ -714,37 +714,39 @@ pub fn install(root: &Path, mut plan: Plan, apply: bool) -> Result<()> {
     if !plan.storage.is_empty() {
         storage::preview(root, &plan.storage, &plan.sources)?;
     }
-    println!(
-        "{} · {} · Rust + SQLite WAL · new folder {} · suggested packs {}",
-        plan.name,
-        plan.level,
-        root.display(),
-        recommend(&plan.level)
-    );
-    println!(
-        "Create {} with folder READMEs, Mainframe/map.md, local CLI, agent instructions, .veebzy/UPDATE.md, .veebzy/build.json and database. Fit this foundation to your own tools and approvals. Sources remain in place. No services start.",
-        folders(root, &plan)?
-            .iter()
-            .map(|(dir, _)| *dir)
-            .collect::<Vec<_>>()
-            .join(", ")
-    );
-    if !plan.sources.is_empty() {
-        println!(
-            "Setup lists source folders without adopting or indexing them. Running run-checks later indexes their Markdown and text files."
-        );
-    }
     let json = serde_json::to_string_pretty(&plan)?;
-    println!("{json}");
-    if !plan.apps.is_empty() {
+    if announce {
         println!(
-            "Use sync-harnesses to preview connection snippets. App names do not authorize launches."
+            "{} · {} · Rust + SQLite WAL · new folder {} · suggested packs {}",
+            plan.name,
+            plan.level,
+            root.display(),
+            recommend(&plan.level)
         );
-    }
-    if plan.automation.is_some() {
         println!(
-            "No scheduled task or agent starts. Review `veebzy automation plan` before enabling commands."
+            "Create {} with folder READMEs, Mainframe/map.md, local CLI, agent instructions, .veebzy/UPDATE.md, .veebzy/build.json and database. Fit this foundation to your own tools and approvals. Sources remain in place. No services start.",
+            folders(root, &plan)?
+                .iter()
+                .map(|(dir, _)| *dir)
+                .collect::<Vec<_>>()
+                .join(", ")
         );
+        if !plan.sources.is_empty() {
+            println!(
+                "Setup lists source folders without adopting or indexing them. Running run-checks later indexes their Markdown and text files."
+            );
+        }
+        println!("{json}");
+        if !plan.apps.is_empty() {
+            println!(
+                "Use sync-harnesses to preview connection snippets. App names do not authorize launches."
+            );
+        }
+        if plan.automation.is_some() {
+            println!(
+                "No scheduled task or agent starts. Review `veebzy automation plan` before enabling commands."
+            );
+        }
     }
     if !apply {
         return Ok(());
@@ -837,7 +839,7 @@ pub fn discovered(root: &Path) -> Result<Vec<String>> {
     found.sort();
     Ok(found)
 }
-pub fn attach(root: &Path, apply: bool) -> Result<()> {
+pub fn attach(root: &Path, apply: bool, announce: bool) -> Result<()> {
     let root = &fsutil::normalized_path(root)?;
     ensure!(root.is_dir(), "attach requires an existing directory");
     local(root)?;
@@ -875,16 +877,18 @@ pub fn attach(root: &Path, apply: bool) -> Result<()> {
         String::new()
     };
     let append = !body.lines().any(|l| l == "/.veebzy/");
-    let dirs = folders(root, &plan)?;
-    println!(
-        "Attach {}: create .veebzy with the local CLI, build.json and UPDATE.md, add missing folder READMEs in {} and Mainframe/map.md if absent; preserve {} owner-managed files; append ignore rule: {append}. No services start.",
-        root.display(),
-        dirs.iter()
-            .map(|(dir, _)| *dir)
-            .collect::<Vec<_>>()
-            .join(", "),
-        managed.len()
-    );
+    if announce {
+        let dirs = folders(root, &plan)?;
+        println!(
+            "Attach {}: create .veebzy with the local CLI, build.json and UPDATE.md, add missing folder READMEs in {} and Mainframe/map.md if absent; preserve {} owner-managed files; append ignore rule: {append}. No services start.",
+            root.display(),
+            dirs.iter()
+                .map(|(dir, _)| *dir)
+                .collect::<Vec<_>>()
+                .join(", "),
+            managed.len()
+        );
+    }
     if !apply {
         return Ok(());
     }

@@ -214,23 +214,23 @@ pub fn summarize(text: &str) -> Summary {
         let item = line
             .strip_prefix("- ")
             .or_else(|| line.strip_prefix("* "))
-            .unwrap_or(line);
-        let item = clip(item.trim());
+            .unwrap_or(line)
+            .trim();
         if item.is_empty() {
             continue;
         }
         if s.blocked.is_none()
             && (item.to_lowercase().starts_with("blocked") || section.starts_with("block"))
         {
-            s.blocked = Some(item.clone());
+            s.blocked = Some(item.into());
         }
         if section.is_empty() {
-            s.finished.get_or_insert(item);
+            s.finished.get_or_insert_with(|| clip(item));
         } else if ["next", "remaining", "continue"]
             .iter()
             .any(|k| section.starts_with(k))
         {
-            s.next.get_or_insert(item);
+            s.next.get_or_insert_with(|| item.into());
         }
     }
     s
@@ -600,5 +600,24 @@ mod tests {
         let s2 = summarize(filled);
         assert_eq!(s2.finished.as_deref(), Some("Shipped the patch."));
         assert_eq!(s2.next.as_deref(), Some("Run tests."));
+    }
+
+    #[test]
+    fn summarize_keeps_long_action_lines_whole() {
+        let next = format!("Run this exact command: {}", "step-".repeat(50));
+        let body = format!("# Demo\n\nShort finish.\n\n## Next\n\n{next}\n");
+        let summary = summarize(&body);
+        assert_eq!(summary.finished.as_deref(), Some("Short finish."));
+        assert_eq!(summary.next.as_deref(), Some(next.as_str()));
+
+        let blocked = format!("Blocked: {}", "waiting-".repeat(40));
+        let body = format!("# Demo\n\nShort finish.\n\n## Next\n\n{blocked}\n");
+        let summary = summarize(&body);
+        assert_eq!(summary.blocked.as_deref(), Some(blocked.as_str()));
+        assert_eq!(summary.next.as_deref(), Some(blocked.as_str()));
+
+        let long_finish = format!("Finished {}", "word ".repeat(80));
+        let summary = summarize(&format!("# Demo\n\n{long_finish}\n"));
+        assert!(summary.finished.unwrap().chars().count() <= 201);
     }
 }

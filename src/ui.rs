@@ -26,7 +26,7 @@ fn rows(db: &Connection, query: &str) -> Result<Vec<Value>> {
     Ok(result)
 }
 fn board(root: &Path, db: &Connection) -> Result<Value> {
-    let local_work = matches!(setup::load(root)?.work, work::Backend::Local);
+    let local_work = matches!(setup::load(root)?.work, work::Backend::Local { .. });
     let mut data = {
         let tx = db.unchecked_transaction()?;
         let mut data = json!({"graph":graph::read(&tx)?,"health":rows(&tx,"SELECT json_object('id',s.id,'state',CASE WHEN o.at IS NULL THEN 'unknown' WHEN o.at+s.minutes*60<=unixepoch() THEN 'stale' ELSE o.state END,'evidence',o.evidence,'at',o.at)
