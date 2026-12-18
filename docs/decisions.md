@@ -51,7 +51,8 @@ whole Unix seconds, so a verify recorded in the same second as the claim or
 start counts; run the check after the claim when exact ordering matters.
 Because the automation policy fingerprint includes `plan.work`, enabling the
 switch changes the fingerprint and requires owner reapproval before enrolled
-automation runs.
+automation runs; `automation plan` prints `work` alongside `apps` and
+`automation` in its JSON so the covered work policy is visible.
 
 `work done ... --verify NAME` names one registered or adopted system
 explicitly. The named system joins any systems matched from the claimed

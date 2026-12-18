@@ -435,7 +435,9 @@ pub fn run(root: &Path, db: &mut Connection, cmd: Command) -> Result<()> {
             } else {
                 println!(
                     "{}",
-                    serde_json::to_string_pretty(&json!({"apps":plan.apps,"automation":p}))?
+                    serde_json::to_string_pretty(
+                        &json!({"apps":plan.apps,"automation":p,"work":plan.work})
+                    )?
                 );
                 println!("To authorize these actions here: veebzy automation approve {key}");
             }

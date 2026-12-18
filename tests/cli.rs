@@ -3126,6 +3126,111 @@ fn mcp_work_done_honors_the_hard_proof_gate() {
     assert!(w.join("Handoffs/done/mcp-unmapped.md").is_file());
 }
 
+#[test]
+fn automation_plan_displays_work_policy_covered_by_fingerprint() {
+    let tmp = tempdir().unwrap();
+    let root = tmp.path();
+    let answers = serde_json::json!({
+        "apps": ["Test IDE"],
+        "automation": {"watch": ["marker"], "friday": true},
+        "work": {"backend": "local", "require_verify": true}
+    })
+    .to_string();
+    ok(root, &["setup", "W", "--answers", &answers, "--apply"]);
+    let w = root.join("W");
+    let plan_text = ok(&w, &["automation", "plan"]);
+    let shown: serde_json::Value = serde_json::from_str(
+        plan_text
+            .split("To authorize these actions here:")
+            .next()
+            .unwrap()
+            .trim(),
+    )
+    .unwrap();
+    assert_eq!(shown["apps"], serde_json::json!(["Test IDE"]));
+    assert_eq!(shown["automation"]["friday"], true);
+    assert_eq!(
+        shown["work"],
+        serde_json::json!({"backend": "local", "require_verify": true})
+    );
+    let first_key = plan_text.split_whitespace().last().unwrap().to_owned();
+
+    let config = w.join(".veebzy/config.json");
+    let mut config_value: serde_json::Value =
+        serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    config_value["work"]["require_verify"] = serde_json::json!(false);
+    fs::write(&config, serde_json::to_vec_pretty(&config_value).unwrap()).unwrap();
+    let changed = ok(&w, &["automation", "plan"]);
+    let changed_value: serde_json::Value = serde_json::from_str(
+        changed
+            .split("To authorize these actions here:")
+            .next()
+            .unwrap()
+            .trim(),
+    )
+    .unwrap();
+    assert_eq!(
+        changed_value["work"],
+        serde_json::json!({"backend": "local"})
+    );
+    let second_key = changed.split_whitespace().last().unwrap();
+    assert_ne!(first_key, second_key);
+    assert!(failure(&w, &["automation", "approve", &first_key]).contains("policy changed"));
+    ok(&w, &["automation", "approve", second_key]);
+    assert!(ok(&w, &["doctor"]).contains("Automation: approved"));
+}
+
+#[test]
+fn automation_plan_displays_external_command_backend_without_running_it() {
+    let tmp = tempdir().unwrap();
+    let root = tmp.path();
+    let answers = serde_json::json!({
+        "apps": ["Test IDE"],
+        "automation": {"watch": ["marker"], "friday": true},
+        "work": {"backend": "command", "command": ["adapter", "--flag", "value with space"]}
+    })
+    .to_string();
+    ok(root, &["setup", "W", "--answers", &answers, "--apply"]);
+    let w = root.join("W");
+    let plan_text = ok(&w, &["automation", "plan"]);
+    let shown: serde_json::Value = serde_json::from_str(
+        plan_text
+            .split("To authorize these actions here:")
+            .next()
+            .unwrap()
+            .trim(),
+    )
+    .unwrap();
+    assert_eq!(
+        shown["work"],
+        serde_json::json!({"backend": "command", "command": ["adapter", "--flag", "value with space"]})
+    );
+    let first_key = plan_text.split_whitespace().last().unwrap().to_owned();
+
+    let config = w.join(".veebzy/config.json");
+    let mut config_value: serde_json::Value =
+        serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    config_value["work"]["command"][0] = serde_json::json!("other-adapter");
+    fs::write(&config, serde_json::to_vec_pretty(&config_value).unwrap()).unwrap();
+    let changed = ok(&w, &["automation", "plan"]);
+    let changed_value: serde_json::Value = serde_json::from_str(
+        changed
+            .split("To authorize these actions here:")
+            .next()
+            .unwrap()
+            .trim(),
+    )
+    .unwrap();
+    assert_eq!(
+        changed_value["work"],
+        serde_json::json!({"backend": "command", "command": ["other-adapter", "--flag", "value with space"]})
+    );
+    let second_key = changed.split_whitespace().last().unwrap();
+    assert_ne!(first_key, second_key);
+    assert!(failure(&w, &["automation", "approve", &first_key]).contains("policy changed"));
+    ok(&w, &["automation", "approve", second_key]);
+}
+
 fn update_plan(w: &Path, options: &[&str]) -> serde_json::Value {
     let text = ok(w, &[&["update-plan"][..], options].concat());
     serde_json::from_str(&text).unwrap()

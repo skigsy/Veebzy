@@ -31,7 +31,10 @@ just the relevant fields into `.veebzy/config.json` on the host.
 Applying setup enrolls local-only collection. With a hook or worker command,
 the entire policy stays inactive. For those commands or an edited config, run
 `veebzy automation plan`, inspect the exact arguments and routes, then run
-the printed `automation approve FINGERPRINT` command only if authorized.
+the printed `automation approve FINGERPRINT` command only if authorized. The
+plan JSON shows `apps`, `automation` and `work` (the backend plus
+`require_verify` or an external adapter command), the exact values covered by
+the fingerprint.
 Approval binds the workspace path, apps, work authority and policy, **not**
 the contents of executables or scripts. Keep those programs in a trusted
 location outside worker scopes. Use absolute executable paths and fixed JSON
