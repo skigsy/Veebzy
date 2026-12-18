@@ -1,8 +1,6 @@
 # Review a Veebzy update with the owner's agent
 
-Veebzy is a maintained foundation. The maintainer runs a custom version,
-and your workspace can be different too. Your tools, permissions, workflow
-and approval rules govern this review. A release is an option, not an order.
+**A release is an option, not an order.** Veebzy is a local foundation you own: your tools, permissions, workflow, and approval rules govern every update. The maintainer runs a custom version, and your workspace can stay customized too.
 
 <img src="https://raw.githubusercontent.com/skigsy/veebzy/main/docs/media/veebzy-review.png" width="100%" alt="Your agent reviews the update against your folders, rules and tools. You decide whether to approve it.">
 

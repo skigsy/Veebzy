@@ -2,17 +2,17 @@
 
 <img src="docs/media/veebzy-wordmark.png" width="100%" alt="veebzy">
 
-# Switch AI without starting over
+# Rent the AI. Own the floor.
 
-**If Claude went down tomorrow, could you pick up in Codex without opening Claude first?** What if Claude worked fine, but T3 Code wouldn't open?
+**Your AI models and apps are swappable tenants. Stop letting them hold your memory, rules, and work-in-progress hostage inside proprietary chat threads.**
 
-Veebzy gives your agents a mainframe: a shared workspace for projects, decisions and handoffs. The next agent can see what changed, what passed and what still needs checking.
+Veebzy is a local-first mainframe for AI agents: one Rust binary, one SQLite WAL ledger, and plain Markdown handoffs underneath your own folders. Switch from Claude to Codex, Cursor, T3 Code, Orca, or a local model mid-job without opening the old app. Coordinate parallel agents across any folder. Guard external scripts so a dead session never double-fires a payment or API call. Enforce SHA-256 citations and real exit-code receipts instead of `"Done!"` from memory.
 
-**You own the infrastructure. You choose who powers it.**
+**1 Rust binary · 6 direct crates · Local SQLite WAL · Plain Markdown (`CC0-1.0`) · 17 read-only MCP tools by default · Zero cloud, zero vector DB, zero telemetry.**
 
 <a href="#install-in-one-prompt"><img src="docs/media/veebzy-install.png" width="272" alt="Install in One Prompt"></a>
 
-[Switch apps or providers](#switch-apps-or-providers) · [Why I built it](#why-i-built-veebzy) · [Automation](#put-your-agents-to-work) · [For teams](#run-it-on-infrastructure-you-control) · [All features](#all-features) · [Updates](#backup-and-upgrade)
+[Why chat-trapped AI breaks](#why-chat-trapped-ai-breaks) · [Four guarantees](#four-guarantees-a-system-prompt-cant-give-you) · [Bounded autonomy](#bounded-autonomy-never-hand-an-llm-a-loaded-shell) · [For teams](#run-it-on-infrastructure-you-control) · [All features](#all-features) · [Updates](#backup-and-upgrade)
 
 </div>
 
@@ -23,101 +23,63 @@ Veebzy gives your agents a mainframe: a shared workspace for projects, decisions
   </picture>
 </a>
 
-## How my mainframe saved the day
+## Why chat-trapped AI breaks
 
-**I maintain Veebzy.** It grew out of the custom mainframe I use every day to support multiple clients and businesses. Sometimes the entire enterprise is me.
+Putting *"Make no mistakes"* in **bold** in a system prompt isn't engineering. Neither is bolting on a cloud account, a Docker stack, and a vector database that rots six months later. Plain Markdown is the human-readable surface; a local Rust and SQLite ledger is the enforcer underneath it.
 
-<img src="docs/media/veebzy-cloud.png" width="26" align="absmiddle" alt=""> **My cloud assistant fixes problems on my local machines.** It runs on a virtual machine connected to my mainframe and judges the urgency of watcher alerts. When it's confident and my rules allow it, it works with local agents to fix the problem and verify the result. If my rules require approval, it flags me and waits.
+<img src="docs/media/veebzy-compare.png" width="100%" alt="Why chat-trapped AI breaks vs. what Veebzy enforces: mid-job app handoff, atomic SQLite path claims, crash-safe receipt guards, real exit-code logs and SHA-256 stale-quote blocking, one neutral rulebook, and read-only MCP by default.">
 
-<img src="docs/media/veebzy-drive.png" width="26" align="absmiddle" alt=""> **A backup job reported success. There was no usable backup.** The machine ran out of temporary storage. We lost that night's snapshot, made a fresh backup and verified the cloud copy.
+## Four guarantees a system prompt can't give you
 
-<img src="docs/media/veebzy-switch.png" width="26" align="absmiddle" alt=""> **I switched AI providers without losing a conversation.** Every conversation stayed with the right project. The first 18 scheduled runs finished without a duplicate. We also found and fixed a problem in the old setup: search tools the agent couldn't use.
+### 1. Walk out mid-job to any other AI app, even if the old one won't open
 
-<img src="docs/media/veebzy-pulse.png" width="26" align="absmiddle" alt=""> **The monitor needed monitoring.** A service recovered, but the monitor never sent the all-clear. We fixed it and watched the original alert close on its own.
-
-I can change **“Ask me before you fix this”** to **“Next time, handle it.”** Or change it back. With Veebzy, you [connect your own assistant and tools](#put-your-agents-to-work).
-
-## Switch apps or providers
-
-**I pick the model and provider for the job, not for the life of the project.** I might have one model write a fix and another review it. If a new model comes out this afternoon, I want to try it on the test that stumped the last one this morning.
-
-My agents record decisions, checks and handoffs in the same workspace as they go, so I can switch even if the old app won't open.
+**Pick the model and app for the job, not for the life of the project.** Have one model write a fix and another review it. When a provider goes down, rate-limits you, or a better model drops at 2 PM, point a completely different app at the same folder and keep moving.
 
 <img src="docs/media/veebzy-handoff.png" width="100%" alt="The first agent records work in your workspace. The next agent reads it there.">
 
-- **If Claude goes down mid-job,** I can point Codex at the workspace without waiting for Claude to come back.
-- **If T3 Code breaks,** I can connect another compatible app to the same provider and workspace, keeping the same model.
+- **Provider goes down mid-job?** Point Codex or a local model at the workspace without waiting for Claude to come back.
+- **Desktop app refuses to open?** Connect another compatible client to the same workspace and keep going.
 
-Either way, I can start with:
+Start the fresh chat with:
 
 > Read the brief and the last handoff. What's done, what's still running and what should I check before I continue?
 
+**How much context does the next agent need? Just the project name.** In a local Veebzy test, after 11 unrelated jobs had pushed the task off the recent work list, a fresh read-only agent with zero chat history and no job ID found the archived handoff, explained that cash payments now rounded to the nearest nickel, cited the passing test, and flagged an open question: **Were we rounding card payments too?**
+
 <details>
-<summary><strong>What carries over, and what do I have to set up again?</strong></summary>
+<summary><strong>What carries over, and what stays with the app?</strong></summary>
 
-Your project files, rules, skills, recorded decisions, work claims and checks stay where they are. The new app needs its own sign-in, permissions and [connection to your tools](#bring-your-own-agent). Some subscriptions only work in the provider's own app.
+Your project files, rules, skills, recorded decisions, work claims and checks stay on your disk. The new app still needs its own sign-in, permissions and [connection to your tools](#bring-your-own-agent). Some subscriptions only work inside their provider's own app.
 
-Try the prompt in a second app before you need it. If an important decision only exists in the old conversation, put it in the project while you still have access. Even without a model, you can read handoffs and run `veebzy brief`.
+Try the prompt in a second app before you need it. Put key decisions in the project while you still have access. Even with zero AI models available, you can read every handoff and run `veebzy brief`.
 
 </details>
 
-<details>
-<summary><strong>What if the app died right after I paid for something?</strong></summary>
+### 2. A missing reply is not evidence that nothing happened
 
-A missing reply doesn't tell you whether the payment went through. “Try again” can get expensive.
+Most agent loops crash mid-call, shrug, and click "retry" until you've bought the same shipping label or fired the same webhook twice. Veebzy writes intent to SQLite **before** crossing the process boundary (`work run --once KEY`).
 
-In a local test, a simulated carrier issued a label, but the worker stopped before reporting success. A fresh client found the unconfirmed purchase without chat history or a job ID. Once we confirmed the old worker had stopped, the new client took over. Veebzy blocked a repeat purchase until a separate host check found the original receipt. The same guarded request then returned that receipt. **One parcel, one label.**
+If the model, app, or worker dies before replying, Veebzy **hard-locks the job** (blocking retries, checks, release, and close, and withholding stale `Next` instructions from the next agent) until you run a separate read-only host lookup (`work reconcile`) against the destination. In a local carrier-label test, a fresh client with zero chat history found the unconfirmed purchase, blocked a duplicate buy, and recovered the original receipt. **One parcel, one label.** Even plain `work run` tracks unconfirmed failures and refuses identical blind retries without explicit `--retry-safe`.
 
-For [guarded actions](docs/walkthrough.md#switch-clients-mid-job), give `work run --once` a stable key, such as a parcel ID. `work reconcile` needs an approved read-only lookup that checks the original destination. If it can't tell what happened, the job stays on hold.
+For [guarded actions](docs/walkthrough.md#switch-clients-mid-job), pass `work run --once` a stable business key (such as a parcel ID) and your own approved host command and read-only lookup adapter. If the lookup can't confirm what happened, the job stays locked.
 
-</details>
+### 3. Run parallel agents across different apps without silent overwrites
 
-### How much do you have to tell the next agent?
+One agent can work on the site while another works on the API. If two cooperating agents claim overlapping paths, SQLite `IMMEDIATE` transactions serialize them: one owns the path and the other waits with a clear blocker instead of clobbering files. Works across different AI apps and plain non-Git folders, with pull-only agent inboxes (`work request` / `work reply` / `work inbox`) and expired-lease write blocks.
 
-In a local Veebzy test, **just the project name.** After 11 other jobs, ours had dropped off the recent work list. The new agent had read-only access, no chat history and no job ID.
+<img src="docs/media/veebzy-lanes.png" width="100%" alt="Five agents share a workspace. One waits for a file while the other four keep working.">
 
-It found the archived handoff, explained that cash payments now rounded to the nearest nickel and showed us the test that passed. It also flagged a question: **Were we rounding card payments too?**
+### 4. Kill "trust me bro" citations and unverified `"Done!"`
 
-## Why I built Veebzy
-
-As a software consultant, I build for the day I leave. If an enterprise client has to call me six months later to ask why I did something, I left part of their system in my head.
-
-On my own projects, I'm usually the one taking over three months later. I have a few questions for the previous guy.
-
-**Veebzy is the foundation I wish I'd had when I built my first agent workspace.** It gives you the parts of my mainframe that work across projects: a way to coordinate agents and a record of what you tried and what worked.
-
-**You should own what I build for you and be able to change it without calling me.** You know which workaround eats up every Friday afternoon and why the obvious fix won't work. That's how you spot a solution I'd miss. Did you get your Friday afternoon back?
-
-### How I decide what goes into Veebzy
-
-When an agent makes a mistake, I could add “Make no mistakes” to the prompt. Maybe put it in **bold** this time. Instead, I look for a check that would've caught it. If that check is useful outside my setup, I build it into Veebzy.
-
-One morning I backed up my AI chat history. My computer showed **zero uploads left**. My USB drive had all 297 files. The cloud provider could only confirm 289. If T3 Code had quit then, here's the handoff I'd want in the next app:
-
-> The cloud is still eight files short. Don't trust the upload counter. Check what the provider actually has.
-
-By 7:38 the provider confirmed all 297 files. We restored the same conversation from both backups. The copies matched.
-
-<details>
-<summary><strong>What the recovery checks recorded</strong> · from my own setup</summary>
-
-| Local time | Result |
-| --- | --- |
-| 7:27 | The provider confirmed 289 files. |
-| 7:28 | The remaining eight were staged. Five comparisons still came back short. |
-| 7:36 | All 297 local files matched the USB copy by checksum. |
-| 7:38 | The provider confirmed all 297. |
-| 7:41 | The independent checks agreed on the snapshots and the recovered samples. |
-
-My [backup system](#backup-and-upgrade) handled the copies and the sample restores. This wasn't a full rebuild of my computer. Veebzy gives agents a place to [map the dependencies](#what-depends-on-this), record the checks and hand off the work.
-
-</details>
-
-Try Veebzy's [backup walkthrough](docs/walkthrough.md#test-a-sample-restore). Restore a project file and a handoff, open them and see if you can resume work. **I'd rather not keep the instructions for getting my chat history back in my chat history.**
+- **Freshness-checked search:** `veebzy find --json` returns the file path, line, SHA-256 `source_hash` and revision, and character offsets. Edit the file and search immediately marks the hit **`stale`** and withholds the old quote until reindexed.
+- **Real command receipts:** `veebzy verify NAME -- COMMAND` runs in the project folder and logs the actual exit code and duration into `report` and `brief`. `work done` refuses to close until the handoff states what finished and records evidence.
+- **Tamper-evident handoffs and recovery:** Every checkpoint records the handoff's SHA-256 and net claimed file changes. Optional `work snapshot` / `work recover` preserves SHA-256-verified file revisions in the local ledger even if the originals are deleted later.
 
 ## Install in one prompt
 
-**One prompt starts setup.** Open any AI app that can read files and run commands (such as Codex, T3 Code, Orca, Claude Code or your own) and paste this—no need to clone the repo first:
+**Zero cloud accounts. Zero opaque prebuilt binaries. Zero background daemons.** Veebzy ships source-only on purpose: 6 direct Rust crates compiled locally with `cargo build --release --locked` (*requires Rust, Cargo, and a native C toolchain*).
+
+Open any AI app that can read files and run commands (Codex, T3 Code, Orca, Claude Code, Cursor, or your own) and paste this. No need to clone the repo first:
 
 ```text
 Read https://github.com/skigsy/Veebzy/blob/main/INSTALL.md (or local INSTALL.md if cloned)
@@ -128,73 +90,93 @@ Wait for my approval, then make that change and show me what a fresh chat can pi
 without this conversation.
 ```
 
-Try your [setup](INSTALL.md) on the next job. If you still have to explain where approvals live, fix that before you automate anything.
+**Two questions, one preview, zero surprise edits.** Nothing writes until you approve the exact file list, nothing moves your existing repos, and setup finishes by proving a brand-new chat can pick up a real task without your current conversation.
 
-**Starting fresh?** You get project folders, editable rules, reusable skills and shared work tracking. **Already organized?** Keep your folders, tools and instructions. You may only need a line pointing agents to the right file, or no installation at all.
+**Starting fresh?** You get project folders, editable rules, 13 portable skills, and shared work tracking. **Already organized?** Keep your folders, tools, and instructions in place with `attach` or `adopt`. Prefer the terminal? [Build from source](#build-from-source) and run `veebzy guide`.
 
-No Veebzy account, hosted database or model download required. Prefer the terminal? [Build from source](#build-from-source) and run `veebzy guide`.
-
-Setup can prepare connection instructions for Codex, T3 Code, Orca, Claude Code or your own apps. You choose which to connect and whether to [separate storage and review your backups](INSTALL.md#storage-and-backups).
+Setup can prepare rule pointers and MCP snippets for Codex, Claude Code, Gemini CLI, Cursor, GitHub Copilot, T3 Code, Orca, or custom apps. You choose what to connect and whether to [separate storage and review your backups](INSTALL.md#storage-and-backups).
 
 **Already running Veebzy?** [Ask your agent to review the update](#backup-and-upgrade) instead of rerunning setup.
 
-## Put your agents to work
+## Bounded autonomy: never hand an LLM a loaded shell
 
-Start with one failure you keep fixing by hand. [Set up Veebzy](docs/automation.md) to watch specific files for changes, notify you through a hook when a check fails or start a repair you've already approved.
+Start with one failure you keep fixing by hand. [Set up Veebzy](docs/automation.md) to watch exact files for SHA-256 changes, fire a local notifier hook on failure, or dispatch a pre-approved repair route.
 
 <img src="docs/media/veebzy-approval.png" width="100%" alt="A watcher detects a failure. Your assistant asks you or requests a repair under your rules.">
 
-Your [connected assistant](docs/automation.md#connect-a-remote-assistant) handles judgment calls and asks for approval when your rules require it. It can request only the repairs you've authorized on the host. You choose the trigger, task and files.
-
-One agent can work on the site while another works on the API. If both need to edit the same file, one waits.
-
-<img src="docs/media/veebzy-lanes.png" width="100%" alt="Five agents share a workspace. One waits for a file while the other four keep working.">
-
-With a compatible app bridge, Veebzy can open a job thread and archive it after verification. Threads you join or pin stay put.
-
-The optional **Friday review** shows repeat failures, new issues and open work without rewriting your instructions.
+- **Read-only MCP by default:** `veebzy mcp` exposes **17 read-only tools** over stdio. Work writes (`--allow-work-writes`, 9 tools) and route dispatch (`--allow-dispatch`, 2 tools) stay off unless you opt in explicitly.
+- **No arbitrary shells or prompt injection from remote assistants:** A [connected assistant](docs/automation.md#connect-a-remote-assistant) with `--allow-dispatch` can only request a host-approved `(route, event_id)`. It cannot supply a command, change scope, or bypass approval.
+- **SHA-256 policy lock:** Hooks and workers stay completely inactive until you inspect `veebzy automation plan` and approve the exact fingerprint with `veebzy automation approve FINGERPRINT`.
+- **No silent self-mutation:** The optional **Friday review** reports 7-day repeat failures, new incidents, and evidence gaps without ever rewriting your instructions or approving fixes.
+- **Clean thread lifecycle:** With a compatible app bridge, Veebzy can open a job thread and archive it only after verified completion. Threads you join or pin stay put.
 
 ## Bring your own agent
 
-You can use a local model or your own script.
+Use any cloud model, local model, or shell script. Veebzy never locks you into one runtime.
 
-- **Can it read files?** Point it at the project card, shared instructions and Markdown handoffs.
-- **Can it run commands?** Use `veebzy brief` to catch up, `veebzy find "restore" --json` to [search indexed notes](#where-did-that-rule-come-from), or `veebzy impact storage` to trace a registered dependency.
-- **Does it support the Model Context Protocol (MCP)?** [Connect the local server](#connect-agents) to let the agent ask for specific records. It starts read-only.
-- **On another computer?** A [thin client](docs/decisions.md#one-authority) can query the workspace over a trusted private connection. Give it access to the project files separately.
+- **Can it read files?** Point it at the project card, shared instructions (`AGENTS.md`, `soul.md`), and plain Markdown handoffs.
+- **Can it run commands?** Use `veebzy brief` to catch up, `veebzy find "restore" --json` for [hash-checked citations](#where-did-that-rule-come-from), or `veebzy impact storage` to trace downstream dependencies.
+- **Supports MCP?** [Connect the local server](#connect-agents) over stdio (starts read-only).
+- **On another computer?** A [thin client](docs/decisions.md#one-authority) queries the host over a trusted private tunnel or encrypted overlay. Grant project file access separately.
 
-**Switching mid-task?** Checkpoint decisions as you work. Before [transferring a job](docs/walkthrough.md#switch-clients-mid-job), confirm the previous writer and its worker have stopped. Check for unconfirmed actions before you follow the last handoff. A disconnected chat doesn't tell you whether the work finished.
+**Switching mid-task?** Checkpoint decisions as you work. Before [transferring a job](docs/walkthrough.md#switch-clients-mid-job), confirm the previous writer and its worker have stopped and check for unconfirmed actions before following the last handoff. A disconnected chat is not proof the work stopped.
 
-### Local AI, smaller context
+### Local AI, smaller context, zero cloud dependency
 
-For slow models or small context windows, start with the brief. Follow it to the handoff, then pull only the source lines you need.
+For slow models or tight context windows, start with `brief`, open the active handoff, and pull only the source lines you need.
 
 <img src="docs/media/veebzy-local.png" width="100%" alt="The cloud model is offline. You choose a local model and open the saved handoff.">
 
-If your cloud model goes offline, you can open the same handoff with a local model. You make the switch.
-
-Search runs locally without an embedding model. You can also [connect your own search command](docs/decisions.md#pulse-and-memory). Your model and app still determine where shared context goes.
-
-### What if an agent gets it wrong?
-
-If an indexed file changes, search withholds the old quote. A saved fingerprint reveals edits to a closed job's handoff. `veebzy verify` records the command's exit code. A decision nobody wrote down is still missing.
+If your cloud model goes offline, open the exact same handoff with a local model. Built-in FTS5 keyword search runs locally with zero embedding model and zero external vector database, or you can [connect your own search command](docs/decisions.md#pulse-and-memory). Your model and app still govern where shared context goes.
 
 ## Run it on infrastructure you control
 
-**Your team can use different providers on the same project.** Keep the workspace on a company-managed host and connect approved tools, including internal apps. Your project history, checks and repair instructions stay with you when you switch.
+**Your team can run different AI providers on the same project.** Keep the workspace on one company-managed host and connect approved tools, including internal apps. Your project history, check receipts, and recovery procedures stay yours when you swap vendors.
 
 <details>
 <summary><strong>How a team can run the current preview</strong></summary>
 
-Keep the database on one host. Connect [authenticated clients](docs/decisions.md#one-authority) through a private encrypted connection. If an existing system already coordinates edits, an adapter can keep it in charge of claims and handoffs.
+Keep the database on one host. Connect [authenticated clients](docs/decisions.md#one-authority) through a private encrypted connection. If an existing system already coordinates edits, a command adapter can keep it in charge of claims and handoffs.
 
-This preview is for a trusted group. Everyone with the shared host token can coordinate work. Job owner names aren't individual access controls. Keep identity, source permissions and approvals in your existing systems, and decide which material agents may send to a model provider.
+This preview is for a trusted group. Everyone with the shared host token can coordinate work. Job owner names are cooperative labels, not individual access controls. Keep identity, source permissions, and approvals in your existing systems, and decide which material agents may send to a model provider.
+
+</details>
+
+## Forged in real operations
+
+**I maintain Veebzy.** It grew out of the custom mainframe I run every day across multiple clients and businesses. As a software consultant, I build for the day I leave: if a client has to call me six months later to ask why something was built a certain way, I left part of their system in my head.
+
+Veebzy ships the portable coordination, handoff, check, citation, and automation floor. You wire your own assistant, scripts, and backup destination on top through its bridge and hooks.
+
+- <img src="docs/media/veebzy-switch.png" width="24" align="absmiddle" alt=""> **Switched AI providers mid-flight without losing a project.** Every thread stayed tied to the right project, the first 18 scheduled runs finished without a duplicate, and the move exposed broken search tools in the old setup.
+- <img src="docs/media/veebzy-drive.png" width="24" align="absmiddle" alt=""> **Caught a "successful" backup with zero usable data.** Temporary storage filled up while the job still reported green. We caught the gap, built a fresh backup, and verified the independent copy.
+- <img src="docs/media/veebzy-pulse.png" width="24" align="absmiddle" alt=""> **Monitored the monitor.** A service recovered while its monitor stayed stuck in alert state. We fixed the check and watched the original incident close cleanly.
+- <img src="docs/media/veebzy-cloud.png" width="24" align="absmiddle" alt=""> **Bounded remote triage on my own setup.** A cloud assistant on my VM judges watcher alerts, coordinates local fixes when rules allow, and stops for my approval whenever a rule requires it.
+
+<details>
+<summary><strong>Why I check what actually landed</strong> · the 297-file backup handoff story</summary>
+
+When an agent makes a mistake, I don't just add *"Make no mistakes"* in **bold** to a prompt. I build a check that would have caught it.
+
+One morning my computer showed **zero uploads left** on an AI chat backup. My USB drive held all 297 files, while the cloud provider could only confirm 289. If the app had quit then, the handoff the next agent needed was:
+
+> The cloud is still eight files short. Don't trust the upload counter. Check what the provider actually has.
+
+| Local time | Result |
+| --- | --- |
+| 7:27 | The provider confirmed 289 files. |
+| 7:28 | The remaining eight were staged. Five comparisons still came back short. |
+| 7:36 | All 297 local files matched the USB copy by checksum. |
+| 7:38 | The provider confirmed all 297. |
+| 7:41 | Independent checks agreed on the snapshots and recovered samples. |
+
+My own [backup system](#backup-and-upgrade) copied the files; Veebzy is where agents [map dependencies](#what-depends-on-this), record check receipts, and hand off the work. Try the [sample restore walkthrough](docs/walkthrough.md#test-a-sample-restore). **Never keep the instructions for getting your chat history back inside your chat history.**
 
 </details>
 
 ## What's in your workspace
 
-`Projects` tells you where things live, `Handoffs` shows where work stopped and `Mainframe` maps the connections. One Rust binary and a local SQLite database handle the bookkeeping.
+`Projects` tells you where things live, `Handoffs` shows where work stopped, and `Mainframe` maps the connections. One Rust binary and a local SQLite database handle the bookkeeping.
 
 <img src="docs/media/veebzy-workspace.png" width="100%" alt="Four connected layers: project folders and rules, searchable decisions, coordinated work, and system health.">
 
@@ -386,7 +368,7 @@ Run `veebzy catalog` to browse them. For example, `veebzy enable backup` adds `M
 
 ### Connect agents
 
-Name your apps during setup. `veebzy sync-harnesses` previews configuration for known clients and generic MCP snippets for custom apps. Add `--apply` to write local files for manual registration. `veebzy doctor` reports drift. Naming an app doesn't connect it or grant access.
+Name your apps during setup. `veebzy sync-harnesses` previews rule pointers for known clients (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursor/rules/veebzy.mdc`, `.github/copilot-instructions.md`) and local MCP snippets for custom apps. Add `--apply` to write local files for manual registration. `veebzy doctor` reports drift. Naming an app doesn't connect it or grant access.
 
 `veebzy mcp` serves **17 read-only tools** locally over stdio. Work coordination and dispatch are separate opt-ins.
 
@@ -422,7 +404,7 @@ Use `veebzy COMMAND --help` or `veebzy work COMMAND --help` for arguments.
 | Connect | `ui`, `mcp`, `sync-harnesses`, `serve` |
 | Automate (`automation`) | `plan`, `approve`, `disable`, `events`, `routes`, `dispatch`, `threads`, `reconcile`, `retire` |
 | Weekly improvements | `review` |
-| Maintain | `doctor`, `snapshot`, `upgrade` |
+| Maintain | `doctor`, `snapshot`, `release`, `update-plan`, `upgrade` |
 
 </details>
 
@@ -448,7 +430,7 @@ Use `-C WORKSPACE` to select a workspace from elsewhere. For reproducible Window
 
 ## Backup and upgrade
 
-**I maintain the foundation. You decide what belongs in your setup.** Ask your agent to [review the update](UPDATE.md) against your workspace before installing anything. It might recommend: “Upgrade for the interrupted-job fix, keep your approval rules and leave the Friday review off. You already do that on Mondays.”
+**A release is an option, not an order.** Ask your agent to [review the update](UPDATE.md) against your workspace before installing anything. It might recommend: "Upgrade for the interrupted-job fix, keep your approval rules and leave the Friday review off. You already do that on Mondays."
 
 ```text
 Compare the latest Veebzy release in this repo with my setup.
@@ -464,27 +446,30 @@ and how we'd roll back. If I'm better off waiting, say so.
 Stop here and wait for my approval.
 ```
 
-**`upgrade` applies changes.** It isn't a preview, and you can't pick individual database migrations. If a required change doesn't fit, stay on your current version until you've resolved it.
+**`upgrade` applies changes and requires the reviewed SHA-256 plan.** It isn't a preview, and you can't pick individual database migrations. If a required change doesn't fit, stay on your current version until you've resolved it.
 
 <details>
 <summary><strong>After you approve the plan</strong> · back up, upgrade and verify</summary>
 
-Have your agent confirm the release and workspace still match the plan. If either changed, stop and get approval for the revised plan. Pause writers and verify a restorable backup of the workspace and current binary before proceeding.
+Have your agent run `CANDIDATE -C WORKSPACE update-plan` on a stopped workspace and confirm the release and workspace still match the reviewed plan. If either changed, stop and get approval for the revised plan. Pause writers and verify a restorable independent backup of the workspace and current binary before proceeding.
 
 Choose `backup` in `veebzy guide` to review what your current backup covers without installing or changing anything. `veebzy snapshot backup.sqlite` creates and integrity-checks a new database copy, including any saved job revisions. Keep that copy, your configuration, instructions, handoffs, archives and actual project files on another device or with a backup provider. A project card points to the originals; it doesn't contain them.
 
-Have your agent run `veebzy -C WORKSPACE upgrade` **with the approved newer binary**. Before a schema migration, Veebzy verifies a database backup in `.veebzy/backups`. It keeps the previous binary when replacing it. Unedited starter instructions can refresh automatically. Your edited instructions stay in place, with suggestions in `.veebzy/updates`.
+Have your agent run `CANDIDATE -C WORKSPACE upgrade --plan APPROVED_SHA256` **with the approved newer binary and exact reviewed options**. Before migrating, Veebzy saves the originals, previous binary, and `plan.json` under `.veebzy/backups/APPROVED_SHA256/`, verifies hashes and permissions, and rehearses the database restore and migrations on a copy. Unedited starter instructions can refresh when `--instructions` is selected; your edited instructions stay in place, with suggestions staged in `.veebzy/updates/`.
 
-Have your agent run `veebzy doctor` and check that a fresh chat can still find the right handoff and follow your approval rules without repeating the job. Review any suggestions in `.veebzy/updates` separately. If a check fails, stop and use the agreed recovery plan before resuming work.
+Have your agent run `veebzy doctor` and verify that a fresh chat can still find the right handoff and follow your approval rules without repeating the job. Review any suggestions in `.veebzy/updates/` separately. If a check fails, stop and roll back from `.veebzy/backups/APPROVED_SHA256/` per [UPDATE.md](UPDATE.md).
 
 </details>
 
-> **Keep the workspace private.** The index, handoffs, and snapshots can contain your source text and paths. Keep SQLite on one local disk, never on a network share or in a synced folder. Claims coordinate cooperating agents; they cannot stop an unrelated editor. Use [one work authority](docs/decisions.md#one-authority) across machines. The dashboard is for trusted local users only.
+> **Keep the workspace private.** The index, handoffs, and snapshots can contain your source text and paths. Keep SQLite on one local disk, never on a network share or in a synced folder. Claims coordinate cooperating agents; they are not an OS sandbox and cannot stop an unrelated editor. Use [one work authority](docs/decisions.md#one-authority) across machines. The dashboard is for trusted local users only.
 
 ## License
 
-Copyright (C) 2026 Micah Robertson. [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). Workspace files, starter skills, templates, cards, and handoffs generated into your workspace are dedicated under `CC0-1.0` and carry no copyleft obligation.
+Copyright (C) 2026 Micah Robertson.
 
-Video music: [“Horizons” by Scott Buckley](https://www.scottbuckley.com.au/library/horizons/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). 40-second excerpt with adjusted volume and fades.
+- **Engine (`AGPL-3.0-only`):** [GNU Affero General Public License v3.0 only](LICENSE) protects Veebzy from closed-SaaS enclosure.
+- **Your workspace files (`CC0-1.0`):** Every workspace file, starter skill, template, project card, and handoff generated into your workspace is dedicated under `CC0-1.0` and carries **zero copyleft obligation** into your personal or commercial projects.
+
+Video music: ["Horizons" by Scott Buckley](https://www.scottbuckley.com.au/library/horizons/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). 40-second excerpt with adjusted volume and fades.
 
 [Third-party notices](THIRD-PARTY-NOTICES.txt) · [Contributing](CONTRIBUTING.md)

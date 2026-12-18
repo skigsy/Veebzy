@@ -1,59 +1,11 @@
-# Help a fresh agent pick up the work
+# Install Veebzy (Agent-Led Fast Path)
 
-Use this chat. Ask one relevant question at a time and skip answered questions.
-Start with **“What would you like your next chat to know without you explaining it again?”**
+**Goal:** Put a local Veebzy floor under the owner's work and **prove one real cross-chat handoff** with zero surprise edits. Ask one relevant question at a time, skip anything already answered, and start with:
+**"What would you like your next chat to know without you explaining it again?"**
 
-One prompt starts the conversation. Veebzy is a maintained foundation;
-even its maintainer runs a custom version. Fitting the owner's tools,
-workflow and approval rules takes work. Agree on one task to prove first.
-For an existing installation's release review, upgrade or rollback, switch
-to [UPDATE.md](UPDATE.md). Don't run setup again.
-
-If they're starting from scratch, ask what they're building. Show how a
-short handoff could capture what changed, what passed and what's next.
-
-For existing work, ask where that information lives, which files and
-folders you may inspect and what to leave alone. Follow one real task from
-the instructions agents read to the current decision, its evidence, the
-deliverable and the next action.
-Identify who controls edits and approvals. Prefer the recorded decision over
-a filename or timestamp. Distinguish a recorded check from one you ran.
-If evidence conflicts, ask which source governs rather than guessing.
-
-Show what already works, what is missing, and the smallest useful change.
-Get approval for the exact edits or installation before writing. Keep this
-checkout unchanged. Never enumerate home directories, read credentials or
-change global agent settings as part of setup.
-
-## Choose the smallest outcome
-
-Stop after the first outcome that solves the user's problem. These are
-alternatives, not installation steps.
-
-1. **No change.** If the existing route answers the question, show the answer and cite the source. Stop without a build, machine inspection or install. Skip project setup for one-off tasks.
-2. **One instruction.** If agents miss an existing decision, propose one sentence in the instructions they already read. For example: “When resuming reports, follow the approval in `reviews/current.md` to the current report and next period.” Use a real, verified target. After approval, edit only that passage and follow it from the beginning. No new status file, skill or database.
-3. **Standalone check.** If references break after moves, use `veebzy blueprint links DIR`. For entry files and workflow checks use `veebzy blueprint check DIR`. Both read the project recursively: confirm the whole scan is allowed. For narrower permission inspect only the named files by hand. Report broken references and any outside consumers that need separate verification. Stop without attaching, indexing or rearranging the project.
-4. **Backup review.** If recovery is the concern, [check coverage](#storage-and-backups) without installing anything. With a binary, choose `backup` in `veebzy guide`.
-5. **Workspace.** For a new shared home, missing coordination or cross-project search, preview a workspace below. Start with one project. Keep existing tools in charge of ownership, handoffs and approvals.
-
-For each outcome, answer the original question using only what the next
-agent can read. If a fresh session is available and authorized, give it the
-project and question without the answer. Otherwise describe your own
-walkthrough as such. A link check alone cannot establish approval.
-
-## When a binary is needed
-
-Prefer a trusted existing local binary. Otherwise check the OS, processor,
-disk space, Rust, Cargo, Git and native build tools with read-only commands.
-Identify missing prerequisites plainly and ask before any machine-wide
-changes. With approval, obtain the source (from the current checkout, `git`
-or a GitHub source archive) and build with `cargo build --release --locked`,
-defaulting `CARGO_TARGET_DIR` to `%LOCALAPPDATA%\Veebzy\build-cache` on
-Windows or `~/.cache/veebzy-build` on macOS and Linux unless the user names
-another build cache. Use its `release/veebzy` (`.exe` on Windows) and run
-commands for the user. For a terminal-only conversation, `veebzy guide`
-offers the same choices; it prints a suggested instruction rather than
-editing a file.
+- **Already installed?** Switch to [UPDATE.md](UPDATE.md). Don't run setup again.
+- **Source-only prerequisite:** Building `veebzy` locally requires **Rust, Cargo, Git, and a native C toolchain** (`cargo build --release --locked` into a local build cache). Check with read-only commands first; ask before any machine-wide installs.
+- **Non-negotiable guardrails:** Preview before every write, keep this checkout unchanged, never touch existing projects or global agent settings without explicit approval, never enumerate home directories or read credentials, and keep SQLite off OneDrive/Dropbox/iCloud.
 
 ## Fast-path solo setup (default)
 
@@ -78,9 +30,35 @@ what a fresh chat can pick up, and skip storage packs, file watches, hooks,
 Friday review, parallel bridges and backup drills during quickstart (mention
 they are available later).
 
-At the end of quickstart, offer one explicit opt-in: **“Want me to register
-`veebzy mcp` (read-only) in the app you're using right now?”** Only edit the
+At the end of quickstart, offer one explicit opt-in: **"Want me to register
+`veebzy mcp` (read-only) in the app you're using right now?"** Only edit the
 app's MCP configuration if the user approves that exact file change.
+
+## When a binary is needed
+
+Prefer a trusted existing local binary. Otherwise check the OS, processor,
+disk space, Rust, Cargo, Git and native build tools with read-only commands.
+Identify missing prerequisites plainly and ask before any machine-wide
+changes. With approval, obtain the source (from the current checkout, `git`
+or a GitHub source archive) and build with `cargo build --release --locked`,
+defaulting `CARGO_TARGET_DIR` to `%LOCALAPPDATA%\Veebzy\build-cache` on
+Windows or `~/.cache/veebzy-build` on macOS and Linux unless the user names
+another build cache. Use its `release/veebzy` (`.exe` on Windows) and run
+commands for the user. For a terminal-only conversation, `veebzy guide`
+offers the same choices; it prints a suggested instruction rather than
+editing a file.
+
+## Minimal-touch guardrails (don't over-install)
+
+Veebzy is the floor, not a cage. If the owner only needs a tiny fix rather than a full workspace, follow one real task first and stop after the smallest outcome that actually solves their problem:
+
+1. **No change.** If an existing route already answers the question, show the answer and cite the source. Stop without a build, machine inspection or install. Skip project setup for one-off tasks.
+2. **One instruction.** If agents miss an existing decision, propose one sentence in the instructions they already read. For example: "When resuming reports, follow the approval in `reviews/current.md` to the current report and next period." Use a real, verified target. After approval, edit only that passage and follow it from the beginning. No new status file, skill or database.
+3. **Standalone check.** If references break after moves, use `veebzy blueprint links DIR`. For entry files and workflow checks use `veebzy blueprint check DIR`. Both read the project recursively: confirm the whole scan is allowed. For narrower permission inspect only the named files by hand. Report broken references and any outside consumers that need separate verification. Stop without attaching, indexing or rearranging the project.
+4. **Backup review.** If recovery is the concern, [check coverage](#storage-and-backups) without installing anything. With a binary, choose `backup` in `veebzy guide`.
+5. **Workspace.** For a new shared home, missing coordination or cross-project search, use the fast-path setup above (or the team/ops section below). Start with one project. Keep existing tools in charge of ownership, handoffs and approvals.
+
+For existing work, ask where decisions live, which files and folders you may inspect, and what to leave alone. Prefer the recorded decision over a filename or timestamp, distinguish a recorded check from one you just ran, and ask which source governs if evidence conflicts. After any outcome, answer the original question using only what a fresh agent can read; if a fresh session is available and authorized, test it blind with just the project and question. A link check alone cannot establish approval.
 
 ## Storage and backups
 
@@ -120,7 +98,7 @@ claims. Without one, leave claims with that tool. Never start a host or enable
 MCP writes implicitly.
 
 Ask what to call a new workspace (default `Veebzy`) and where to put it.
-Ask **“Which apps do you use? Codex, T3 Code, Orca, Claude Code, something else, or several?”** Keep their names in `apps`. Offer these independent choices:
+Ask **"Which apps do you use? Codex, T3 Code, Orca, Claude Code, something else, or several?"** Keep their names in `apps`. Offer these independent choices:
 
 - **Watch files:** which workspace files should trigger an event if their contents change, disappear or return?
 - **Hooks:** which file, health or completed-job events matter? Keep them local unless the owner approves a particular destination and program.

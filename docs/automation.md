@@ -1,4 +1,11 @@
-# From a failure to a verified handoff
+# Bounded autonomy: from failure to verified fix (without handing an LLM a shell)
+
+Most "autonomous agent" setups give an LLM wide shell access, background loops, and silent self-editing memory, then hope nothing explodes. Veebzy enforces four hard boundaries before any hook, worker, or remote assistant can lift a finger:
+
+- **SHA-256 policy lock:** Hooks and workers stay completely inactive until you inspect `veebzy automation plan` and run `veebzy automation approve FINGERPRINT`.
+- **Zero arbitrary prompts or shells from remote assistants:** `--allow-dispatch` only lets a connected assistant request a pre-approved `(route, event_id)`. It cannot supply a command, change scope, or bypass approval.
+- **No duplicate launches on timeout:** Launch intent is written before crossing the process boundary; lost replies wait for `automation reconcile` instead of launching a second writer.
+- **No silent self-mutation:** Friday reviews report 7-day repeat incidents and evidence gaps and never rewrite your rules or approve repairs.
 
 Start with `veebzy guide` and choose **workspace**. Enter one or more app
 names, then any of `watch, hooks, friday, agents`. Blank skips automation.

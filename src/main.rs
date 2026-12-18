@@ -37,7 +37,7 @@ LICENSE or https://www.gnu.org/licenses/agpl-3.0.html";
 #[derive(Parser)]
 #[command(
     version,
-    about = "Run a local workspace shared by people and AI agents",
+    about = "Rent the AI. Own the floor. Local-first mainframe for AI agents: claims, handoffs, guarded actions, and verified citations",
     after_help = NOTICE
 )]
 struct Cli {

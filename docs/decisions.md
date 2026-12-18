@@ -1,5 +1,18 @@
 # Product decisions
 
+## Hard architectural lines
+
+| Invariant | What Veebzy enforces |
+| --- | --- |
+| **Dependency budget** | 1 Rust binary, 6 direct runtime crates, bundled SQLite WAL (`Cargo.toml`); zero JS build step, zero CDN, zero vector DB. |
+| **Local-disk enforcement** | Rejects network shares via `GetDriveTypeW` (Windows) and `df -P` (Unix) so SQLite stays on one local disk. |
+| **Work serialization** | SQLite `IMMEDIATE` transactions serialize overlapping claims; expired holds block writes instead of silently stealing ownership. |
+| **Anti-hallucination search** | Built-in FTS5 + SHA-256 `source_hash`; changed files return `match_status: "stale"` with the old quote withheld. |
+| **Crash-safe external actions** | Intent is committed before the process boundary; pending actions hard-lock the job until a read-only `work reconcile` confirms the receipt. |
+| **Anti-enclosure licensing** | Engine is `AGPL-3.0-only`; every generated workspace file, starter skill, template, card, and handoff is `CC0-1.0` with zero copyleft spillover. |
+
+### Coordination and claims
+
 The first useful result is an agent picking up another thread's work with the evidence intact. [Agent-led setup](../INSTALL.md) follows one task before recommending a change. If the route works, stop. If the decision is hard to find, point to it in the existing instructions. Neither requires a binary. Standalone Blueprint checks need the binary but no workspace. Only propose a workspace for a new shared home, coordination, search or history. The terminal `guide` uses the owner's answers, not automatic approval detection, and only suggests instruction text.
 
 One Rust binary bundles SQLite, the installer, templates, search and the work ledger. A workspace profile changes the recommended guides, folder label and first task, not the runtime.
@@ -7,6 +20,8 @@ One Rust binary bundles SQLite, the installer, templates, search and the work le
 One machine owns a database. Immediate transactions serialize competing reservations. Owners are cooperative labels, without authentication. Prerequisites refer to existing jobs, which keeps the graph acyclic. Expiry blocks writes and preserves the hold until a known writer reconciles it. Checkpoint and transfer history remains queryable with the job.
 
 A job is the unit of handoff. Its claim, messages and history live in the ledger. Its handoff is a Markdown file in Handoffs that any agent or person can read without the binary. The ledger records the file's SHA-256 at claim, checkpoint, snapshot, ordinary transfer, done and cancellation. A takeover with `--writer-stopped` preserves the earlier fingerprint so an interrupted draft stays visibly uncheckpointed. The template follows how real handoffs are written: a lead on what finished and changed, then Verification and Next. Closing requires a lead line in the handoff. Review approvals bound to a revision are deferred until real use calls for them. In practice most handoffs are a single short file that no one formally approves.
+
+### Evidence, citations, and snapshots
 
 Schema 6 records file fingerprints when a job acquires ownership, not when
 it joins the queue. `work show` and `brief` report net changes, not every
@@ -24,6 +39,8 @@ store a manifest per revision and deduplicate file bytes by SHA-256 in the
 local database. They do not renew a lease, approve work or close a job.
 
 Messages coordinate without granting anything. Requests go from a waiting claim to every current blocker and stay open until answered or the requester starts. Notes attach to any job, and an owner's inbox shows those added since the owner last acted on it. Delivery is pull-only. Nothing notifies an idle thread.
+
+### Updates, automation, and guarded actions
 
 Schema changes ship as numbered migrations. Fresh workspaces apply the same migrations as upgraded ones. [Owner-led updates](../UPDATE.md) separate review from the only command that migrates existing workspaces, `upgrade`. `update-plan` reads a stopped ledger without writing SQLite sidecars. Preview and apply use the same change list. A SHA-256 binds the workspace, build, file states, selections and planned operations; the owner's decision stays in their approval system. Apply verifies the original files and rehearses the same migrations on a restored copy. Use that plan's backup for rollback, not a potentially older `veebzy-previous` file.
 
@@ -67,6 +84,8 @@ rebuildable output outside the working tree without moving originals or
 changing an existing backup. `doctor` checks the layout, never infers backup
 coverage, and does not recreate missing folders. Only an independent
 [restore drill](walkthrough.md#test-a-sample-restore) tests recovery.
+
+### Reproducible builds and licensing
 
 Windows release builds are reproducible. `.cargo/config.toml` passes the MSVC linker `/Brepro`, which replaces the link timestamp with a content hash. Ordinary builds still embed dependency source paths under the builder's Cargo home, including the user name, in panic locations, so they match only for the same Cargo home. Veebzy's own sources compile with relative paths. `scripts/release.ps1` builds binaries for publication with `--remap-path-prefix` for the Cargo home and the checkout, keeps `/Brepro` and fails if a local path remains. That covers the gap until Cargo's `trim-paths` is stable. It passes the remaps through `--config` for the host target, which Cargo joins with the `/Brepro` entry, because `RUSTFLAGS` would replace it. It is a PowerShell script because it only wraps Cargo, and PowerShell runs on every supported platform.
 

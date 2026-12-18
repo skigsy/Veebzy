@@ -2,7 +2,7 @@
 
 {profile}
 
-Veebzy is a maintained foundation. Its maintainer runs a custom version too. One prompt starts setup; fitting your tools, workflows and approval rules takes work. Start with one real handoff. Check that the next agent knows who can approve it and what it may do next.
+Veebzy is your local floor. Your rules, tools, and approvals stay in charge. Start with one real handoff and prove a fresh chat knows what changed, what passed, and what needs approval next.
 
 Use `./{bin} doctor` here. For convenience the examples below use `veebzy` for this executable. Run it from this root. Use `-C` with the workspace path from elsewhere.
 

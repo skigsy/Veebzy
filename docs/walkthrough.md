@@ -1,5 +1,7 @@
 # Two agents, one release
 
+**What breaks without this:** Two agents editing `Projects/site` at the same time is how you lose half a day to silent overwrites. Here is atomic claiming, blocker queuing, inbox coordination, and verified transfer in one clean pass.
+
 In a new workspace use the local binary in START_HERE.md wherever this page says `veebzy`. Agent A owns the site. Agent B can work on documentation immediately, but its release depends on the site.
 
 ```sh
@@ -39,6 +41,8 @@ veebzy work done docs-b thread-b "Links checked"
 `work show` reports whether the handoff changed since its last checkpoint, what finished, the next step and the claimed files that changed. `work done` refuses until the handoff says what finished, so Agent B writes Handoffs/ship-b.md and Handoffs/docs-b.md before closing them. Checkpoint before 30 minutes to renew. An expired owner retains exclusivity. Confirm the writer before renewing. Use `work release ID OWNER PATH EVIDENCE --keep PATH/CHILD` to free siblings. Cancellation leaves dependents blocked. Review them and issue replacement jobs if appropriate.
 
 ## Switch clients mid-job
+
+**What breaks without this:** Your model or app dies right after firing a payment or carrier label, and a fresh chat retries until you get billed twice. Here is how a new client takes over with zero chat history, blocks a duplicate action, and reconciles the real receipt.
 
 Use one host and its local work ledger. Give a second approved client access
 to the same records and the project files it needs. Before an outage, put
@@ -113,6 +117,8 @@ unrecorded actions can't be deduplicated this way.
 
 ## Save and recover job evidence
 
+**What breaks without this:** The original files get overwritten or deleted three weeks later, leaving you with a handoff and zero proof of what actually shipped. Here is SHA-256-verified recovery straight from the local ledger.
+
 For an active job on the local ledger, capture the current handoff before
 closing. Repeat `--input` for each file to preserve, or omit it to save just
 the handoff. Each call creates a separate revision with its own selection.
@@ -139,6 +145,8 @@ backups. These commands are unavailable through remote clients, MCP and
 external work adapters.
 
 ## Adopt an existing project
+
+**What breaks without this:** Setting up a new tool usually means moving repos, rewriting folders, or trusting an agent's verbal "tests passed." Here is zero-migration adoption beside an existing repo with a real recorded `verify` receipt.
 
 ```sh
 veebzy adopt ../site editor
@@ -172,6 +180,8 @@ The probe checks path existence only. Use `observe site ok "receipt reference"` 
 A database snapshot includes saved job revisions but does not automatically copy the binary, configuration, instructions or project files. Store those separately. Test recovery in an isolated copy before trusting the backup.
 
 ## Test a sample restore
+
+**What breaks without this:** An untested backup is just a rumor until your disk dies. Here is the exact four-file SHA-256-verified restore drill on an isolated folder.
 
 Use a completed job on the **local** ledger. For an external work adapter,
 use its recovery procedure instead. The example assumes `Studio` was set

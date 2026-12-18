@@ -2,7 +2,11 @@
 name = "veebzy"
 version = "0.3.0"
 edition = "2024"
-description = "A local workspace for people and their coding agents"
+description = "Rent the AI. Own the floor. Local-first Rust/SQLite mainframe for AI agents: handoffs, file claims, guarded actions, and citation search."
+readme = "README.md"
+repository = "https://github.com/skigsy/Veebzy"
+keywords = ["ai", "agents", "mcp", "sqlite", "local-first"]
+categories = ["command-line-utilities", "development-tools"]
 license = "AGPL-3.0-only"
 publish = false
 

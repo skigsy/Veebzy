@@ -1,5 +1,7 @@
 # Veebzy 0.3.0 preview · owner updates · schema 8
 
+**Owner-reviewed upgrades bound to a SHA-256 plan: no silent updaters, no surprise migrations.**
+
 **Exact build:** `veebzy release` prints the executable SHA-256, release
 title, schema and hashes of these notes and the procedure. Match the
 executable to independent build evidence; the version alone isn't unique.
