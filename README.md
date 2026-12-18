@@ -117,15 +117,15 @@ Try Veebzy's [backup walkthrough](docs/walkthrough.md#test-a-sample-restore). Re
 
 ## Install in one prompt
 
-**One prompt starts setup.** Fitting Veebzy to your tools, approval rules and workflow takes time. Pick a project you'd hate to explain from scratch. Open this repo in an agent that can read files and run commands, then paste this:
+**One prompt starts setup.** Open any AI app that can read files and run commands (such as Codex, T3 Code, Orca, Claude Code or your own) and paste this—no need to clone the repo first:
 
 ```text
-Read INSTALL.md and help me set up Veebzy.
-Walk through one real task with me. Ask which folders
-you can inspect, what already works and what needs approval.
-Show me the smallest useful change and the files it affects.
-Wait for my approval, then make that change and show me
-what a fresh chat can pick up without this conversation.
+Read https://github.com/skigsy/Veebzy/blob/main/INSTALL.md (or local INSTALL.md if cloned)
+and help me set up Veebzy. Use the fast-path solo setup unless I ask for team or ops features.
+Walk through one real task with me. Ask which folders you can inspect, what already works
+and what needs approval. Prefer a verified prebuilt release binary over installing a compiler.
+Show me the smallest useful change and the files it affects. Wait for my approval, then make
+that change and show me what a fresh chat can pick up without this conversation.
 ```
 
 Try your [setup](INSTALL.md) on the next job. If you still have to explain where approvals live, fix that before you automate anything.

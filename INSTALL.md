@@ -43,22 +43,57 @@ walkthrough as such. A link check alone cannot establish approval.
 
 ## When a binary is needed
 
-Prefer a trusted existing binary. Otherwise check the OS, processor, disk
-space, Rust, Cargo, Git and native build tools with read-only commands.
-Identify missing prerequisites and ask before any machine-wide changes.
-With approval, build from this checkout with `cargo build --release --locked`
-and `CARGO_TARGET_DIR` in a local build cache. Use its `release/veebzy`
-(`.exe` on Windows). Run commands for the user. For a terminal-only
-conversation, `veebzy guide` offers the same choices; it prints a
-suggested instruction rather than editing a file.
+1. Prefer a trusted existing binary or an official GitHub Release binary for the
+   user's OS and architecture, verified against the release `SHA256SUMS.txt`
+   before running it. Skip Git, Rust and C++ toolchain checks whenever a
+   verified release binary is available.
+2. Only if no matching release binary is available, check the OS, processor,
+   disk space, Rust, Cargo, Git and native build tools with read-only commands.
+   Identify missing prerequisites plainly and ask before any machine-wide
+   changes. With approval, obtain the source (from the current checkout, `git`
+   or a GitHub source archive) and build with `cargo build --release --locked`,
+   defaulting `CARGO_TARGET_DIR` to `%LOCALAPPDATA%\Veebzy\build-cache` on
+   Windows or `~/.cache/veebzy-build` on macOS and Linux unless the user names
+   another build cache. Use its `release/veebzy` (`.exe` on Windows) and run
+   commands for the user. For a terminal-only conversation, `veebzy guide`
+   offers the same choices; it prints a suggested instruction rather than
+   editing a file.
+
+## Fast-path solo setup (default)
+
+Unless the user asks for team coordination, automation, separate storage or
+operations, keep workspace setup to **two questions** before previewing:
+
+1. **Where should the workspace live?** Default to `%USERPROFILE%\Veebzy` on
+   Windows or `~/Veebzy` on macOS and Linux. On Windows, explicitly check
+   whether the chosen path sits inside OneDrive (including `OneDrive\Documents`
+   or `OneDrive\Desktop`), Dropbox or iCloud; if so, warn that SQLite must stay
+   outside cloud-synced folders and suggest `C:\Veebzy` or
+   `%USERPROFILE%\Veebzy`.
+2. **Which one existing project should we prove first?** (Or start fresh.)
+
+Use a local disk outside this checkout and sync services. If a workspace
+already exists, run `doctor` and resume instead of reinstalling.
+
+Preview with `veebzy init DIR --preview` (or `veebzy attach DIR` for an
+existing folder), show the proposed files and what stays untouched, wait for
+explicit approval, then run `--apply`. Verify with `doctor` and `brief`, prove
+what a fresh chat can pick up, and skip storage packs, file watches, hooks,
+Friday review, parallel bridges and backup drills during quickstart (mention
+they are available later).
+
+At the end of quickstart, offer one explicit opt-in: **“Want me to register
+`veebzy mcp` (read-only) in the app you're using right now?”** Only edit the
+app's MCP configuration if the user approves that exact file change.
 
 ## Storage and backups
 
-For a backup review or new workspace, ask what can't be rebuilt, what
-already protects it, and when a restore last worked. If the current setup
-covers it, keep it. Otherwise identify the gap and a separate disk or
-provider. If none is available, say what's unprotected and let setup
-continue. Never count another folder on the same disk as a backup.
+Opt-in during setup or whenever the user asks about recovery. For a backup
+review or new workspace, ask what can't be rebuilt, what already protects it,
+and when a restore last worked. If the current setup covers it, keep it.
+Otherwise identify the gap and a separate disk or provider. If none is
+available, say what's unprotected and let setup continue. Never count another
+folder on the same disk as a backup.
 
 For a **new** workspace, offer separate storage if useful. For example,
 `veebzy init Studio --storage cache,archive,staging --preview` proposes
@@ -78,15 +113,15 @@ folders, change backup settings or start a schedule. After setup, check
 restore](docs/walkthrough.md#test-a-sample-restore) from a separate copy.
 Report what was restored and what remains unverified.
 
-## Workspace setup
+## Team, automation, and operations setup (opt-in)
 
-Use a local disk outside this checkout and sync services. If a workspace
-already exists, run `doctor` and resume instead of reinstalling. For remote
-clients use a separate folder with `.veebzy/remote.json` and no database.
-Keep one work authority. If another tool coordinates work, use an approved
-[command adapter](docs/decisions.md#one-authority) before issuing claims.
-Without one, leave claims with that tool. Never start a host or enable MCP
-writes implicitly.
+Use this section when the user asks for team coordination, multiple machines,
+file watches, hooks, Friday review, parallel agents or custom workspace layouts.
+For remote clients use a separate folder with `.veebzy/remote.json` and no
+database. Keep one work authority. If another tool coordinates work, use an
+approved [command adapter](docs/decisions.md#one-authority) before issuing
+claims. Without one, leave claims with that tool. Never start a host or enable
+MCP writes implicitly.
 
 Ask what to call a new workspace (default `Veebzy`) and where to put it.
 Ask **“Which apps do you use? Codex, T3 Code, Orca, Claude Code, something else, or several?”** Keep their names in `apps`. Offer these independent choices:
