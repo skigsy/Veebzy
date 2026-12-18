@@ -4,15 +4,15 @@
 
 # Rent the AI. Own the floor.
 
-**Your AI models and apps are swappable tenants. Stop letting them hold your memory, rules, and work-in-progress hostage inside proprietary chat threads.**
+**Start a fix in Claude Code. Pick it up in Codex without pasting the chat.**
 
-Veebzy is a local-first mainframe for AI agents: one Rust binary, one SQLite WAL ledger, and plain Markdown handoffs underneath your own folders. Switch from Claude to Codex, Cursor, T3 Code, Orca, or a local model mid-job without opening the old app. Coordinate parallel agents across any folder. Guard external scripts so a dead session never double-fires a payment or API call. Enforce SHA-256 citations and real exit-code receipts instead of `"Done!"` from memory.
+Veebzy keeps AI agent memory in your own folders. A fresh chat can read the Markdown handoff, see who claimed a file and check recorded test results. Cursor, T3 Code, Orca and local models can use the same workspace.
 
-**1 Rust binary · 6 direct crates · Local SQLite WAL · Plain Markdown (`CC0-1.0`) · 17 read-only MCP tools by default · Zero cloud, zero vector DB, zero telemetry.**
+**Rust CLI · SQLite · Read-only MCP server by default · No Veebzy account or telemetry**
 
 <a href="#install-in-one-prompt"><img src="docs/media/veebzy-install.png" width="272" alt="Install in One Prompt"></a>
 
-[Why chat-trapped AI breaks](#why-chat-trapped-ai-breaks) · [Four guarantees](#four-guarantees-a-system-prompt-cant-give-you) · [Bounded autonomy](#bounded-autonomy-never-hand-an-llm-a-loaded-shell) · [For teams](#run-it-on-infrastructure-you-control) · [All features](#all-features) · [Updates](#backup-and-upgrade)
+[Try the recovery demo](#one-parcel-one-label) · [Build from source](#build-from-source) · [Connect via MCP](#connect-agents) · [All features](#all-features) · [Updates](#backup-and-upgrade)
 
 </div>
 
@@ -22,6 +22,57 @@ Veebzy is a local-first mainframe for AI agents: one Rust binary, one SQLite WAL
     <img src="docs/media/veebzy.webp" width="100%" alt="Veebzy in 40 seconds: agents share projects, rules, memory, work claims and handoffs when you switch tools. Open the film with sound.">
   </picture>
 </a>
+
+## One parcel, one label
+
+**Your agent bought a shipping label. The app crashed before it got the receipt. Would the next agent buy it again?**
+
+In this local demo, the old handoff still says “Buy the second label.” A fresh MCP client sees the warning first. Veebzy blocks the retry until the host checks the simulated carrier. Replaying the same keyed command then returns the original receipt.
+
+```text
+Fresh client: STOP: O7-box2 unconfirmed. Ignore the old next step; use work reconcile on the host.
+Retry: Error: O7-box2 unconfirmed: reconcile on the host or transfer with --writer-stopped
+Lookup: O7-box2 applied: label-718
+Replay: O7-box2 already applied: label-718
+Labels purchased: 1
+```
+
+**Run it yourself** with Git, Rust, Cargo, a native C toolchain and Python 3 (`python` on Windows, `python3` elsewhere). The test uses a temporary workspace and a local file as the carrier. No AI account, API key or real purchase.
+
+```sh
+git clone https://github.com/skigsy/Veebzy.git
+cd Veebzy
+cargo test --release --locked --test cli lost_label_ack -- --nocapture
+```
+
+[Inspect the test](tests/cli.rs#L650) · [See how guarded actions work](docs/walkthrough.md#switch-clients-mid-job) · [Try overlapping file claims](#whos-editing-this-file)
+
+For your own workflow, use a stable key with `work run --once` and supply a trusted read-only lookup. Veebzy can only guard actions you run through it.
+
+**If you switch coding agents, star Veebzy to find it next time you hit a limit.** [Try a real handoff now](#install-in-one-prompt).
+
+## Install in one prompt
+
+**Source preview 0.3.0** · Windows, macOS and Linux. Your agent can [build Veebzy locally](INSTALL.md) with Git, Rust, Cargo and a native C toolchain. Setup starts no background services.
+
+Open any AI app that can read files and run commands (Codex, T3 Code, Orca, Claude Code, Cursor, or your own) and paste this. No need to clone the repo first:
+
+```text
+Read https://github.com/skigsy/Veebzy/blob/main/INSTALL.md (or local INSTALL.md if cloned)
+and help me set up Veebzy. Use the fast-path solo setup unless I ask for team or ops features.
+Walk through one real task with me. Ask which folders you can inspect, what already works
+and what needs approval. Show me the smallest useful change and the files it affects.
+Wait for my approval, then make that change and show me what a fresh chat can pick up
+without this conversation.
+```
+
+**Two questions, one preview, zero surprise edits.** Nothing writes until you approve the exact file list, nothing moves your existing repos, and setup finishes by proving a brand-new chat can pick up a real task without your current conversation.
+
+**Starting fresh?** You get project folders, editable rules, 13 portable skills, and shared work tracking. **Already organized?** Keep your folders, tools, and instructions in place with `attach` or `adopt`. Prefer the terminal? [Build from source](#build-from-source) and run `veebzy guide`.
+
+Setup can prepare rule pointers and MCP snippets for Codex, Claude Code, Gemini CLI, Cursor, GitHub Copilot, T3 Code, Orca, or custom apps. You choose what to connect and whether to [separate storage and review your backups](INSTALL.md#storage-and-backups).
+
+**Already running Veebzy?** [Ask your agent to review the update](#backup-and-upgrade) instead of rerunning setup.
 
 ## Why chat-trapped AI breaks
 
@@ -57,7 +108,7 @@ Try the prompt in a second app before you need it. Put key decisions in the proj
 
 ### 2. A missing reply is not evidence that nothing happened
 
-Most agent loops crash mid-call, shrug, and click "retry" until you've bought the same shipping label or fired the same webhook twice. Veebzy writes intent to SQLite **before** crossing the process boundary (`work run --once KEY`).
+A failed command can still have real consequences. For a [guarded action](#one-parcel-one-label), Veebzy records the key in SQLite **before** starting your command.
 
 If the model, app, or worker dies before replying, Veebzy **hard-locks the job** (blocking retries, checks, release, and close, and withholding stale `Next` instructions from the next agent) until you run a separate read-only host lookup (`work reconcile`) against the destination. In a local carrier-label test, a fresh client with zero chat history found the unconfirmed purchase, blocked a duplicate buy, and recovered the original receipt. **One parcel, one label.** Even plain `work run` tracks unconfirmed failures and refuses identical blind retries without explicit `--retry-safe`.
 
@@ -75,29 +126,6 @@ One agent can work on the site while another works on the API. If two cooperatin
 - **Real command receipts:** `veebzy verify NAME -- COMMAND` runs in the project folder and logs the actual exit code and duration into `report` and `brief`. `work done` refuses to close until the handoff states what finished and records evidence. Want hard proof? Set `"work": {"backend": "local", "require_verify": true}` in `.veebzy/config.json` and `work done` also refuses until every registered or adopted system matching the claimed paths has a current passing command check recorded since the job acquired ownership; manual `observe` and path `probe` health records never satisfy or replace that verify. Add `--verify NAME` to `work done` to name a registered or adopted system whose current passing verify supplies proof for a job whose claimed paths match no system; the named system is added to any matched systems and never replaces them.
 - **Tamper-evident handoffs and recovery:** Every checkpoint records the handoff's SHA-256 and net claimed file changes. Optional `work snapshot` / `work recover` preserves SHA-256-verified file revisions in the local ledger even if the originals are deleted later.
 
-## Install in one prompt
-
-**Zero cloud accounts. Zero opaque prebuilt binaries. Zero background daemons.** Veebzy ships source-only on purpose: 6 direct Rust crates compiled locally with `cargo build --release --locked` (*requires Rust, Cargo, and a native C toolchain*).
-
-Open any AI app that can read files and run commands (Codex, T3 Code, Orca, Claude Code, Cursor, or your own) and paste this. No need to clone the repo first:
-
-```text
-Read https://github.com/skigsy/Veebzy/blob/main/INSTALL.md (or local INSTALL.md if cloned)
-and help me set up Veebzy. Use the fast-path solo setup unless I ask for team or ops features.
-Walk through one real task with me. Ask which folders you can inspect, what already works
-and what needs approval. Show me the smallest useful change and the files it affects.
-Wait for my approval, then make that change and show me what a fresh chat can pick up
-without this conversation.
-```
-
-**Two questions, one preview, zero surprise edits.** Nothing writes until you approve the exact file list, nothing moves your existing repos, and setup finishes by proving a brand-new chat can pick up a real task without your current conversation.
-
-**Starting fresh?** You get project folders, editable rules, 13 portable skills, and shared work tracking. **Already organized?** Keep your folders, tools, and instructions in place with `attach` or `adopt`. Prefer the terminal? [Build from source](#build-from-source) and run `veebzy guide`.
-
-Setup can prepare rule pointers and MCP snippets for Codex, Claude Code, Gemini CLI, Cursor, GitHub Copilot, T3 Code, Orca, or custom apps. You choose what to connect and whether to [separate storage and review your backups](INSTALL.md#storage-and-backups).
-
-**Already running Veebzy?** [Ask your agent to review the update](#backup-and-upgrade) instead of rerunning setup.
-
 ## Bounded autonomy: never hand an LLM a loaded shell
 
 Start with one failure you keep fixing by hand. [Set up Veebzy](docs/automation.md) to watch exact files for SHA-256 changes, fire a local notifier hook on failure, or dispatch a pre-approved repair route.
@@ -105,7 +133,7 @@ Start with one failure you keep fixing by hand. [Set up Veebzy](docs/automation.
 <img src="docs/media/veebzy-approval.png" width="100%" alt="A watcher detects a failure. Your assistant asks you or requests a repair under your rules.">
 
 - **Read-only MCP by default:** `veebzy mcp` exposes **17 read-only tools** over stdio. Work writes (`--allow-work-writes`, 9 tools) and route dispatch (`--allow-dispatch`, 2 tools) stay off unless you opt in explicitly.
-- **No arbitrary shells or prompt injection from remote assistants:** A [connected assistant](docs/automation.md#connect-a-remote-assistant) with `--allow-dispatch` can only request a host-approved `(route, event_id)`. It cannot supply a command, change scope, or bypass approval.
+- **Host-controlled commands:** A [connected assistant](docs/automation.md#connect-a-remote-assistant) with `--allow-dispatch` can only request a host-approved `(route, event_id)`. It cannot supply a command, change scope, or bypass approval.
 - **SHA-256 policy lock:** Hooks and workers stay completely inactive until you inspect `veebzy automation plan` and approve the exact fingerprint with `veebzy automation approve FINGERPRINT`.
 - **No silent self-mutation:** The optional **Friday review** reports 7-day repeat failures, new incidents, and evidence gaps without ever rewriting your instructions or approving fixes.
 - **Clean thread lifecycle:** With a compatible app bridge, Veebzy can open a job thread and archive it only after verified completion. Threads you join or pin stay put.

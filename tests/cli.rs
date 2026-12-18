@@ -768,12 +768,16 @@ print(json.dumps(dict(key=key if sys.argv[1]=='lookup' else 'wrong',state='appli
             "{reply}"
         );
     }
+    let handoff_text = replies[1]["result"]["content"][0]["text"].as_str().unwrap();
+    println!("Fresh client: {}", handoff_text.lines().next().unwrap());
     assert_eq!(replies[2]["error"]["code"], -32602);
     assert_eq!(replies[3]["result"]["isError"], false, "{output}");
     assert!(ok(&w, &["work", "show", "ship"]).contains("handoff edited since checkpoint"));
     failure(&w, &["work", "check", "ship", "first", "Projects/ship"]);
     failure(&w, &["work", "check", "ship", "second", "Projects/ship"]);
-    assert!(!buy("second").status.success());
+    let blocked = buy("second");
+    assert!(!blocked.status.success());
+    println!("Retry: {}", String::from_utf8_lossy(&blocked.stderr).trim());
     let lookup = |mode| {
         [
             "work",
@@ -795,13 +799,14 @@ print(json.dumps(dict(key=key if sys.argv[1]=='lookup' else 'wrong',state='appli
         "work", "run", "ship", "second", "--", py, "-I", script, "buy",
     ];
     assert!(failure(&w, &plain).contains("unconfirmed"));
-    ok(&w, &lookup("lookup"));
+    println!("Lookup: {}", ok(&w, &lookup("lookup")).trim());
     failure(&w, &["work", "check", "ship", "first", "Projects/ship"]);
     ok(&w, &["work", "check", "ship", "second", "Projects/ship"]);
     let repeat = buy("second");
     assert!(
         repeat.status.success() && String::from_utf8_lossy(&repeat.stdout).contains("label-718")
     );
+    println!("Replay: {}", String::from_utf8_lossy(&repeat.stdout).trim());
     ok(&w, &["work", "checkpoint", "ship", "second", "renewing"]);
     let brief = ok(&w, &["brief"]);
     assert!(
@@ -837,13 +842,10 @@ print(json.dumps(dict(key=key if sys.argv[1]=='lookup' else 'wrong',state='appli
             "work", "run", "other", "third", "--once", "O7-box2", "--", py, "-I", script, "buy",
         ],
     );
-    assert_eq!(
-        fs::read_to_string(t.path().join("labels"))
-            .unwrap()
-            .lines()
-            .collect::<Vec<_>>(),
-        ["O7-box2"]
-    );
+    let labels = fs::read_to_string(t.path().join("labels")).unwrap();
+    let purchases = labels.lines().collect::<Vec<_>>();
+    assert_eq!(purchases, ["O7-box2"]);
+    println!("Labels purchased: {}", purchases.len());
 }
 
 #[test]
