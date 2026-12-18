@@ -154,11 +154,14 @@ provide the worker command as `bridge`. It receives `op: "work"` and has
 3. Run `work done JOB OWNER "verification evidence"` and exit successfully.
    A local worker needs no JSON reply. Its handoff moves to `Handoffs/done/`;
    there's no app thread to archive. If the workspace sets
-   `work.require_verify`, run a current `veebzy verify` for every matched
-   project system after taking ownership or closure is refused. A worker
-   whose claimed paths match no registered or adopted system can pass
-   `--verify NAME` to `work done` to name the system whose current passing
-   verify supplies proof; it adds to matched systems and never replaces them.
+   `work.require_verify`, run a current `veebzy verify` command check for
+   every matched project system after taking ownership or closure is refused;
+   manual `observe` and path `probe` records never satisfy or replace that
+   verify. A worker whose claimed paths match no registered or adopted system
+   can pass `--verify NAME` to `work done` to name the system whose current
+   passing command check supplies proof; it adds to matched systems and never
+   replaces them. The unmapped-claim refusal and worker instructions both
+   mention `--verify NAME`.
    Enabling the workspace setting changes the policy fingerprint, so inspect
    and approve automation again before running it.
 

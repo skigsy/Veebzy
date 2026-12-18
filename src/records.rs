@@ -394,7 +394,7 @@ pub fn run(db: &mut Connection, action: Action) -> Result<()> {
                     }
                     Err(e) => ("unknown", format!("{path} {e}")),
                 };
-                pulse::record(db, &id, state, &evidence, None)?;
+                pulse::record(db, &id, state, &evidence, None, pulse::Kind::Probe)?;
                 println!("{id} · {state}");
             }
         }
@@ -422,7 +422,7 @@ pub fn run(db: &mut Connection, action: Action) -> Result<()> {
                 "supply a name, owner, restore plan and positive interval"
             );
             let tx = db.transaction()?;
-            tx.execute("INSERT INTO observations(system,state,evidence) SELECT id,'unknown','Watch target changed. Probe again.' FROM systems WHERE id=? AND watch IS NOT ?",params![id,watch])?;
+            tx.execute("INSERT INTO observations(system,state,evidence,kind) SELECT id,'unknown','Watch target changed. Probe again.','manual' FROM systems WHERE id=? AND watch IS NOT ?",params![id,watch])?;
             tx.execute("INSERT INTO systems(id,owner,recovery,minutes,watch) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET owner=excluded.owner,recovery=excluded.recovery,minutes=excluded.minutes,watch=excluded.watch",params![id,owner,recovery,minutes,watch])?;
             tx.execute("DELETE FROM edges WHERE consumer=?", [&id])?;
             if let Some(cmd) = check_cmd {
@@ -480,7 +480,7 @@ pub fn run(db: &mut Connection, action: Action) -> Result<()> {
                 ),
                 Err(e) => ("unknown", format!("`{shown}` did not start: {e}")),
             };
-            pulse::record(db, &id, state, &evidence, None)?;
+            pulse::record(db, &id, state, &evidence, None, pulse::Kind::Verify)?;
             println!("{id} · {state}");
             ensure!(state == "ok", "check {state}. The result is recorded");
         }

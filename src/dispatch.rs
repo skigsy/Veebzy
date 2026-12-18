@@ -312,7 +312,7 @@ fn launch(root: &Path, p: &Policy, r: &Route, event: i64, job: &str) -> Result<V
         "app":r.app,"request":job,"job":job,"owner":job,"scope":r.scope,
         "task":r.task,"event":event,"kind":r.event,"source":r.source,
         "handoff":handoff::active(job),"cli":root.join(setup::binary()),
-        "instructions":"Use cli with work check JOB OWNER PATH before writes. Stay in scope. For approved external actions use work run --once with a stable key and receipt adapter. Never repeat an unconfirmed action. Verify the result, write the handoff and use work done JOB OWNER EVIDENCE. Report blockers instead of closing. Do not change policy."});
+        "instructions":"Use cli with work check JOB OWNER PATH before writes. Stay in scope. For approved external actions use work run --once with a stable key and receipt adapter. Never repeat an unconfirmed action. Verify the result, write the handoff and use work done JOB OWNER EVIDENCE. If hard proof refuses the claim because no registered or adopted system matches its paths, add --verify NAME with a registered or adopted system whose current check passes. Report blockers instead of closing. Do not change policy."});
     let output = invoke(root, &p.bridge, &payload)?;
     if p.local_workers {
         return Ok(Value::Null);

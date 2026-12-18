@@ -238,6 +238,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/006.sql"),
     include_str!("migrations/007.sql"),
     include_str!("migrations/008.sql"),
+    include_str!("migrations/009.sql"),
 ];
 const VERSION: i64 = 1 + MIGRATIONS.len() as i64;
 

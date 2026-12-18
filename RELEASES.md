@@ -1,4 +1,4 @@
-# Veebzy 0.3.0 preview · owner updates · schema 8
+# Veebzy 0.3.0 preview · owner updates · schema 9
 
 **Owner-reviewed upgrades bound to a SHA-256 plan: no silent updaters, no surprise migrations.**
 
@@ -14,9 +14,10 @@ exact build receipt and the same update procedure. No background updater.
 **Required to adopt:** Replace a differing executable, record the build and
 procedure, repair listed missing layout files and handoffs, archive listed
 legacy closed jobs, and apply the entire pending schema range. Supported
-starting schemas: 1 through 8 on a stopped local host. Same schema
-does not mean same build. The last schema 8 preview introduced guarded
-actions; schema 7 introduced optional automation.
+starting schemas: 1 through 9 on a stopped local host. Same schema
+does not mean same build. Schema 9 separates command verify observations
+from manual and probe health records; schema 8 introduced guarded actions;
+schema 7 introduced optional automation.
 
 | To schema | Required database change from the preceding schema |
 | --- | --- |
@@ -27,6 +28,7 @@ actions; schema 7 introduced optional automation.
 | 6 | File baselines and job evidence snapshots |
 | 7 | Automation, watches, events, reviews and dispatch receipts |
 | 8 | Guarded actions and unconfirmed foreground runs |
+| 9 | Observation provenance (`manual`, `probe`, `verify`) for hard-proof checks |
 
 **Optional:** Refresh selected starter guidance and stage suggestions.
 Connectors, schedules, external work systems and owner rules stay with

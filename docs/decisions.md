@@ -25,33 +25,45 @@ A job is the unit of handoff. Its claim, messages and history live in the ledger
 
 A local workspace can opt into `"require_verify": true` inside `"work"` in
 `.veebzy/config.json`, keeping `"backend": "local"`. The default is false and
-serializes as exactly `{"backend":"local"}`, so existing configs, automation
-fingerprints and upgrades do not change. With the switch on, `work done` maps
+serializes as exactly `{"backend":"local"}`, so existing configs and automation
+fingerprints do not change. With the switch on, `work done` maps
 each claimed scope to registered or adopted systems by ID prefix: `site` or
 `site/docs` matches system `site`, case-insensitively and only at a path
-boundary. A job with no matching system is refused. Every matched system must
-have a latest observation whose state is `ok`, whose `at` is at or after the
+boundary. A job with no matching system is refused with adopt/register,
+`--verify NAME`, and disable guidance. Every matched system must have a latest
+verify observation (kind `verify`, written by `verify` or `run-checks` running
+a configured `check_cmd`) whose state is `ok`, whose `at` is at or after the
 job's ownership start (the latest `claimed` or `start` event), and whose
 `at + minutes * 60` is still in the future, the same freshness rule `report`
-uses. Failures name each system, its latest state and time, and the verify
-command to run. The gate runs inside the existing close transaction before
-archiving or changing state, and applies to CLI, MCP, remote clients and
-workers because they all call `work done` on the host. Schema version 8 is
-unchanged; external `command` work adapters and cancellation are outside the
-gate. It proves a real command passed during the job while current, not that
-the command tests the changed files or that files stayed unchanged after the
-verify. Because the automation policy fingerprint includes `plan.work`,
-enabling the switch changes the fingerprint and requires owner reapproval
-before enrolled automation runs.
+uses. Manual `observe` and path `probe` rows are health observations; they
+never satisfy the gate or replace the latest verify, even if they write a
+newer `ok` row. Failures name each system, its latest verify state and time,
+and the verify command to run, quoted when the system name contains spaces;
+registered IDs with other shell-special characters are reported without a
+copy-paste command instead of printing an unsafe one.
+The gate runs inside the existing close transaction before archiving or
+changing state, and applies to CLI, MCP, remote clients and workers because
+they all call `work done` on the host. External `command` work adapters and
+cancellation are outside the gate. It proves a real command passed during the
+job while current, not that the command tests the changed files or that files
+stayed unchanged after the verify. Ownership and observation timestamps use
+whole Unix seconds, so a verify recorded in the same second as the claim or
+start counts; run the check after the claim when exact ordering matters.
+Because the automation policy fingerprint includes `plan.work`, enabling the
+switch changes the fingerprint and requires owner reapproval before enrolled
+automation runs.
 
 `work done ... --verify NAME` names one registered or adopted system
 explicitly. The named system joins any systems matched from the claimed
 paths; it never replaces them, so the flag cannot bypass a matched check and
 lets an unmapped claim name its proof system. Passing `--verify` runs the
 same gate for that job even when the workspace switch is off, with a
-per-job message instead of the workspace policy note. An unknown or blank
-name is refused. The MCP `work_done` tool exposes `verify` as an optional
-string argument.
+per-job message instead of the workspace policy note. In the local backend an
+unknown name is refused; a blank name is refused before any backend dispatch.
+A nonblank `verify` is forwarded to an external `command` adapter as an
+optional `done` field, and that adapter owns checking the name and enforcing
+proof. The MCP `work_done` tool exposes `verify` as an optional string
+argument.
 
 ### Evidence, citations, and snapshots
 
@@ -103,6 +115,13 @@ already applied Next line; `handoff-read` adds a notice above the original file.
 Only a trusted adapter can establish what actually happened at the destination.
 Restoring an older database loses newer receipts. Reconcile with each destination
 before resuming; neither restore nor migration recreates unrecorded actions.
+
+Schema 9 adds observation provenance (`manual`, `probe`, `verify`). Existing
+observations default to `manual`. Hard-proof closure reads only `verify` rows,
+so `probe` and manual `observe` health updates never satisfy the gate or
+replace a failed verify. `verify` and `run-checks` check commands write
+`verify`; `probe` writes `probe`; `observe` and watch-change notices write
+`manual`.
 
 Adoption references an existing project where it lives. The preview reads only shallow markers. Applying indexes the project's Markdown and text files, registers the folder on the system map, writes a card in the projects folder and lists the folder as a source. The card belongs to the owner once written: rerunning keeps it, the registration and the source list as they are. Checks are suggested from the project's files and never run on their own. `verify` runs one in the foreground in the project's folder and records the exit code and duration as an observation, so `report` and `brief` show a checked result rather than a claim. Sweeps skip folders marked with CACHEDIR.TAG, so build output stays out of search.
 
@@ -255,8 +274,10 @@ Failure never falls back. The adapter owns claims, handoffs and lease checks.
 Operations use CLI names and snake_case fields. start/check/checkpoint/release/
 transfer/done/cancel/request/reply/run take id and owner, plus respectively:
 nothing, path, note, path/evidence/keep[], next/note, evidence, reason, message,
-requester/message, command[]. note takes id/author/text, inbox owner, show id,
-status no fields. Local `--request-id` is unique; `--incident` and `--external-ref`
+requester/message, command[]. `done` accepts an optional `verify` system string;
+a blank value is refused before dispatch and a nonblank value is forwarded to
+the external adapter, which owns validating the name and enforcing proof. note
+takes id/author/text, inbox owner, show id, status no fields. Local `--request-id` is unique; `--incident` and `--external-ref`
 are labels. `run` requires live ownership and prevents concurrent release,
 transfer, close or a second run. It does not sandbox the process.
 

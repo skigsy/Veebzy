@@ -28,18 +28,35 @@ struct Receipt {
     at: Option<i64>,
 }
 
+#[derive(Clone, Copy)]
+pub enum Kind {
+    Manual,
+    Probe,
+    Verify,
+}
+impl Kind {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Manual => "manual",
+            Self::Probe => "probe",
+            Self::Verify => "verify",
+        }
+    }
+}
+
 pub fn record(
     db: &Connection,
     id: &str,
     state: &str,
     evidence: &str,
     at: Option<i64>,
+    kind: Kind,
 ) -> Result<()> {
     ensure!(
         matches!(state, "ok" | "failed" | "unknown") && !evidence.trim().is_empty(),
         "provide ok, failed or unknown and a check receipt"
     );
-    ensure!(db.execute("INSERT INTO observations(system,state,evidence,at) SELECT ?,?,?,coalesce(?4,unixepoch()) WHERE ?4 IS NULL OR ?4 BETWEEN 0 AND unixepoch()",params![id,state,evidence,at]).with_context(||format!("record {id}"))?==1,"expected Unix seconds, not in the future");
+    ensure!(db.execute("INSERT INTO observations(system,state,evidence,at,kind) SELECT ?,?,?,coalesce(?4,unixepoch()),?5 WHERE ?4 IS NULL OR ?4 BETWEEN 0 AND unixepoch()",params![id,state,evidence,at,kind.name()]).with_context(||format!("record {id}"))?==1,"expected Unix seconds, not in the future");
     Ok(())
 }
 pub fn observe(db: &mut Connection, input: Observe) -> Result<()> {
@@ -53,7 +70,14 @@ pub fn observe(db: &mut Connection, input: Observe) -> Result<()> {
         let batch: Vec<Receipt> = serde_json::from_str(raw.trim_start_matches('\u{feff}'))?;
         let tx = db.transaction()?;
         for item in &batch {
-            record(&tx, &item.id, &item.state, &item.evidence, item.at)?;
+            record(
+                &tx,
+                &item.id,
+                &item.state,
+                &item.evidence,
+                item.at,
+                Kind::Manual,
+            )?;
         }
         tx.commit()?;
         println!("Recorded {} observations", batch.len());
@@ -66,6 +90,7 @@ pub fn observe(db: &mut Connection, input: Observe) -> Result<()> {
             &state,
             &input.evidence.context("missing evidence")?,
             None,
+            Kind::Manual,
         )?;
         println!("{id} · {state}");
     }

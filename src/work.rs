@@ -604,9 +604,26 @@ pub(super) fn check_active_job(
     Ok(state)
 }
 
+fn verify_hint(system: &str) -> Option<String> {
+    if system
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+    {
+        Some(format!("veebzy verify {system} -- COMMAND"))
+    } else if system
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "-_. ".contains(c))
+    {
+        Some(format!("veebzy verify \"{system}\" -- COMMAND"))
+    } else {
+        None
+    }
+}
+
 /// Hard-proof closure: every registered or adopted system matching a claimed
 /// scope, plus any system named with `--verify`, needs a current passing verify
-/// recorded during this job's ownership.
+/// observation recorded during this job's ownership. Health observations from
+/// probes or manual observes never satisfy or replace the latest verify.
 fn require_verified_closure(
     db: &Connection,
     id: &str,
@@ -642,7 +659,7 @@ fn require_verified_closure(
     }
     ensure!(
         !matched.is_empty(),
-        "hard proof is on (work.require_verify), but no registered or adopted system covers the claimed paths: {}. Adopt or register the project, or remove work.require_verify from .veebzy/config.json",
+        "hard proof is on (work.require_verify), but no registered or adopted system covers the claimed paths: {}. Adopt or register the project, pass --verify NAME to work done with a registered or adopted system, or remove work.require_verify from .veebzy/config.json",
         scopes.join(", ")
     );
     let (start, started): (Option<i64>, Option<String>) = db.query_row(
@@ -654,11 +671,13 @@ fn require_verified_closure(
     let started = started.unwrap_or_default();
     let mut problems = Vec::new();
     let mut fixes = Vec::new();
+    let mut manual_fixes = Vec::new();
     for system in &matched {
         let latest: Option<(String, String, i64, i64, bool, String)> = db
             .query_row(
                 "SELECT o.state, o.evidence, o.at, s.minutes, o.at + s.minutes*60 > unixepoch(), datetime(o.at,'unixepoch')
-                 FROM observations o JOIN systems s ON s.id=o.system WHERE o.system=?
+                 FROM observations o JOIN systems s ON s.id=o.system
+                 WHERE o.system=? AND o.kind='verify'
                  ORDER BY o.at DESC, o.id DESC LIMIT 1",
                 [system],
                 |r| {
@@ -674,7 +693,10 @@ fn require_verified_closure(
             )
             .optional()?;
         let Some((state, evidence, at, minutes, current, when)) = latest else {
-            fixes.push(format!("veebzy verify {system} -- COMMAND"));
+            match verify_hint(system) {
+                Some(hint) => fixes.push(hint),
+                None => manual_fixes.push(system.clone()),
+            }
             problems.push(format!("{system}: no verify recorded"));
             continue;
         };
@@ -687,7 +709,10 @@ fn require_verified_closure(
         } else {
             continue;
         };
-        fixes.push(format!("veebzy verify {system} -- COMMAND"));
+        match verify_hint(system) {
+            Some(hint) => fixes.push(hint),
+            None => manual_fixes.push(system.clone()),
+        }
         problems.push(format!("{system}: {reason}"));
     }
     let reason = if workspace_requires {
@@ -700,11 +725,23 @@ fn require_verified_closure(
     } else {
         ""
     };
+    let mut advice = String::new();
+    if !fixes.is_empty() {
+        advice.push_str(&format!("Run {}, then retry.", fixes.join(" and ")));
+    }
+    if !manual_fixes.is_empty() {
+        if !advice.is_empty() {
+            advice.push(' ');
+        }
+        advice.push_str(&format!(
+            "For {}, pass the exact system ID from `veebzy report` to `veebzy verify` with COMMAND; the ID contains shell-special characters.",
+            manual_fixes.join(", ")
+        ));
+    }
     ensure!(
         problems.is_empty(),
-        "{reason}, so work done stays blocked:\n  {}\nRun {}, then retry.{disable}",
-        problems.join("\n  "),
-        fixes.join(" and ")
+        "{reason}, so work done stays blocked:\n  {}\n{advice}{disable}",
+        problems.join("\n  ")
     );
     Ok(())
 }
@@ -715,6 +752,12 @@ pub fn run(db: &mut Connection, root: &Path, cmd: Work) -> Result<()> {
         Done { verify, .. } => verify.clone(),
         _ => None,
     };
+    if let Some(name) = &explicit_verify {
+        ensure!(
+            !name.trim().is_empty(),
+            "provide a verify system name for --verify"
+        );
+    }
     let work = setup::load(root)?.work;
     let require_verify = matches!(
         work,

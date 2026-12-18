@@ -2707,6 +2707,293 @@ fn work_done_verify_flag_supplies_proof_without_bypassing_matched_systems() {
 }
 
 #[test]
+fn hard_proof_counts_only_command_verifies_not_probes_or_observe() {
+    let (t, w) = workspace();
+    let site = t.path().join("site");
+    fs::create_dir_all(&site).unwrap();
+    fs::write(site.join("README.md"), "# Site\n").unwrap();
+    let exe = env!("CARGO_BIN_EXE_veebzy");
+    ok(&w, &["adopt", site.to_str().unwrap(), "alice", "--apply"]);
+    let config_path = w.join(".veebzy/config.json");
+    let mut config: serde_json::Value =
+        serde_json::from_slice(&fs::read(&config_path).unwrap()).unwrap();
+    config["work"]["require_verify"] = serde_json::json!(true);
+    fs::write(&config_path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "proof-kind",
+            "a",
+            "site",
+            "--brief",
+            "Command proof only",
+        ],
+    );
+    handoff(&w, "proof-kind", "# Command proof only\n\nReady.\n");
+
+    // Health observations from run-checks, probe and observe never satisfy hard proof.
+    ok(&w, &["run-checks"]);
+    assert!(ok(&w, &["report"]).contains("path present"));
+    let no_verify = failure(&w, &["work", "done", "proof-kind", "a", "looks good"]);
+    assert!(
+        no_verify.contains("site: no verify recorded"),
+        "{no_verify}"
+    );
+    ok(&w, &["probe"]);
+    let no_verify = failure(&w, &["work", "done", "proof-kind", "a", "looks good"]);
+    assert!(
+        no_verify.contains("site: no verify recorded"),
+        "{no_verify}"
+    );
+    ok(&w, &["observe", "site", "ok", "manual look"]);
+    let no_verify = failure(&w, &["work", "done", "proof-kind", "a", "looks good"]);
+    assert!(
+        no_verify.contains("site: no verify recorded"),
+        "{no_verify}"
+    );
+    assert!(w.join("Handoffs/proof-kind.md").is_file());
+
+    // A probe or manual observation cannot replace a failed command verify.
+    failure(&w, &["verify", "site", "--", exe, "find"]);
+    ok(&w, &["probe"]);
+    ok(&w, &["observe", "site", "ok", "manual recovery claim"]);
+    let failed = failure(&w, &["work", "done", "proof-kind", "a", "looks good"]);
+    assert!(
+        failed.contains("site: latest verify is failed") && failed.contains("exit 2"),
+        "{failed}"
+    );
+    assert!(w.join("Handoffs/proof-kind.md").is_file());
+
+    // A real passing verify command satisfies the gate.
+    ok(&w, &["verify", "site", "--", exe, "--version"]);
+    let closed = ok(
+        &w,
+        &["work", "done", "proof-kind", "a", "verify site exit 0"],
+    );
+    assert!(
+        closed.contains("Command proof only") && closed.contains("done"),
+        "{closed}"
+    );
+    assert!(
+        !w.join("Handoffs/proof-kind.md").exists()
+            && w.join("Handoffs/done/proof-kind.md").is_file()
+    );
+}
+
+#[test]
+fn hard_proof_quotes_spaced_system_names_and_unmapped_error_offers_verify() {
+    let (t, w) = workspace();
+    let site = t.path().join("my site");
+    fs::create_dir_all(&site).unwrap();
+    fs::write(site.join("README.md"), "# My site\n").unwrap();
+    let exe = env!("CARGO_BIN_EXE_veebzy");
+    ok(
+        &w,
+        &[
+            "adopt",
+            site.to_str().unwrap(),
+            "alice",
+            "--name",
+            "my site",
+            "--apply",
+        ],
+    );
+    let config_path = w.join(".veebzy/config.json");
+    let mut config: serde_json::Value =
+        serde_json::from_slice(&fs::read(&config_path).unwrap()).unwrap();
+    config["work"]["require_verify"] = serde_json::json!(true);
+    fs::write(&config_path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+
+    // An unmapped claim error points at the explicit --verify NAME option.
+    fs::create_dir_all(w.join("Projects/docs")).unwrap();
+    fs::write(w.join("Projects/docs/notes.md"), "Draft\n").unwrap();
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "unmapped",
+            "u",
+            "Projects/docs",
+            "--brief",
+            "Unmapped",
+        ],
+    );
+    handoff(&w, "unmapped", "# Unmapped\n\nReady.\n");
+    let unmapped = failure(&w, &["work", "done", "unmapped", "u", "done"]);
+    assert!(
+        unmapped.contains("pass --verify NAME") && unmapped.contains("projects/docs"),
+        "{unmapped}"
+    );
+
+    // A matched system with a space is quoted in the exact verify hint and works via --verify.
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "spaced",
+            "s",
+            "my site",
+            "--brief",
+            "Spaced name",
+        ],
+    );
+    handoff(&w, "spaced", "# Spaced name\n\nReady.\n");
+    let hint = failure(&w, &["work", "done", "spaced", "s", "looks good"]);
+    assert!(
+        hint.contains("veebzy verify \"my site\" -- COMMAND"),
+        "{hint}"
+    );
+    assert!(w.join("Handoffs/spaced.md").is_file());
+    ok(&w, &["verify", "my site", "--", exe, "--version"]);
+    let closed = ok(
+        &w,
+        &[
+            "work",
+            "done",
+            "spaced",
+            "s",
+            "verify my site exit 0",
+            "--verify",
+            "my site",
+        ],
+    );
+    assert!(
+        closed.contains("Spaced name") && closed.contains("done"),
+        "{closed}"
+    );
+    let named = ok(
+        &w,
+        &[
+            "work",
+            "done",
+            "unmapped",
+            "u",
+            "verify my site exit 0",
+            "--verify",
+            "my site",
+        ],
+    );
+    assert!(
+        named.contains("Unmapped") && named.contains("done"),
+        "{named}"
+    );
+}
+
+#[test]
+fn hard_proof_does_not_print_unsafe_verify_hint_for_shell_special_ids() {
+    let (_t, w) = workspace();
+    let exe = env!("CARGO_BIN_EXE_veebzy");
+    ok(&w, &["register", "a$b", "alice", "restore"]);
+    let config_path = w.join(".veebzy/config.json");
+    let mut config: serde_json::Value =
+        serde_json::from_slice(&fs::read(&config_path).unwrap()).unwrap();
+    config["work"]["require_verify"] = serde_json::json!(true);
+    fs::write(&config_path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+    fs::create_dir_all(w.join("Projects/docs")).unwrap();
+    fs::write(w.join("Projects/docs/notes.md"), "Draft\n").unwrap();
+    ok(
+        &w,
+        &[
+            "work",
+            "claim",
+            "unsafe-id",
+            "u",
+            "Projects/docs",
+            "--brief",
+            "Unsafe ID",
+        ],
+    );
+    handoff(&w, "unsafe-id", "# Unsafe ID\n\nReady.\n");
+    let blocked = failure(
+        &w,
+        &["work", "done", "unsafe-id", "u", "done", "--verify", "a$b"],
+    );
+    assert!(
+        blocked.contains("a$b: no verify recorded")
+            && blocked.contains("shell-special characters")
+            && !blocked.contains("veebzy verify \"a$b\"")
+            && !blocked.contains("veebzy verify a$b"),
+        "{blocked}"
+    );
+    assert!(w.join("Handoffs/unsafe-id.md").is_file());
+    ok(&w, &["verify", "a$b", "--", exe, "--version"]);
+    let closed = ok(
+        &w,
+        &[
+            "work",
+            "done",
+            "unsafe-id",
+            "u",
+            "verify a$b exit 0",
+            "--verify",
+            "a$b",
+        ],
+    );
+    assert!(
+        closed.contains("Unsafe ID") && closed.contains("done"),
+        "{closed}"
+    );
+}
+
+#[test]
+fn command_adapter_rejects_blank_verify_and_receives_nonblank() {
+    let (t, w) = workspace();
+    let log = t.path().join("adapter.log");
+    let script = t.path().join("adapter.py");
+    fs::write(
+        &script,
+        r#"import json, pathlib, sys
+req = json.loads(sys.stdin.readline())
+with pathlib.Path(sys.argv[1]).open("a", encoding="utf-8") as f:
+    f.write(json.dumps(req) + "\n")
+print(json.dumps({"ok": True, "output": "adapter:" + req.get("operation", "")}))
+"#,
+    )
+    .unwrap();
+    let py = if cfg!(windows) { "python" } else { "python3" };
+    let command = vec![
+        py.to_string(),
+        script.to_string_lossy().into_owned(),
+        log.to_string_lossy().into_owned(),
+    ];
+    let config_path = w.join(".veebzy/config.json");
+    let mut config: serde_json::Value =
+        serde_json::from_slice(&fs::read(&config_path).unwrap()).unwrap();
+    config["work"] = serde_json::json!({"backend": "command", "command": command});
+    fs::write(&config_path, serde_json::to_string_pretty(&config).unwrap()).unwrap();
+
+    // A blank --verify is refused before any external adapter dispatch.
+    let blank = failure(
+        &w,
+        &["work", "done", "job", "alice", "done", "--verify", "   "],
+    );
+    assert!(blank.contains("provide a verify system name"), "{blank}");
+    assert!(!log.exists());
+
+    // A nonblank --verify reaches the adapter as the optional done field.
+    ok(
+        &w,
+        &["work", "done", "job", "alice", "done", "--verify", "nope"],
+    );
+    let payload: serde_json::Value =
+        serde_json::from_str(fs::read_to_string(&log).unwrap().lines().next().unwrap()).unwrap();
+    assert_eq!(payload["operation"], "done");
+    assert_eq!(payload["verify"], "nope");
+    assert_eq!(payload["evidence"], "done");
+
+    // Without the flag the adapter payload keeps its previous shape.
+    fs::remove_file(&log).unwrap();
+    ok(&w, &["work", "done", "job2", "alice", "plain"]);
+    let payload: serde_json::Value =
+        serde_json::from_str(fs::read_to_string(&log).unwrap().lines().next().unwrap()).unwrap();
+    assert!(payload.get("verify").is_none());
+}
+
+#[test]
 fn mcp_work_done_honors_the_hard_proof_gate() {
     use serde_json::{Value, json};
     use std::{io::Write, process::Stdio};
@@ -3132,7 +3419,9 @@ fn upgrade_from_version_one() {
     old.execute_batch(
         "INSERT INTO jobs VALUES('legacy','thread-old','old work','active',unixepoch()+1800);
          INSERT INTO scopes VALUES('legacy','projects/old');
-         INSERT INTO events(job,owner,action,note) VALUES('legacy','thread-old','claimed','old work');",
+         INSERT INTO events(job,owner,action,note) VALUES('legacy','thread-old','claimed','old work');
+         INSERT INTO systems VALUES('legacy-svc','old','restore',60,NULL);
+         INSERT INTO observations(system,state,evidence) VALUES('legacy-svc','ok','old health');",
     )
     .unwrap();
     drop(old);
@@ -3146,11 +3435,11 @@ fn upgrade_from_version_one() {
     let plan = update_plan(&w, &["--instructions"]);
     assert_eq!(
         plan["plan"]["migrations"],
-        serde_json::json!([2, 3, 4, 5, 6, 7, 8])
+        serde_json::json!([2, 3, 4, 5, 6, 7, 8, 9])
     );
     let upgraded = approved_upgrade(&w);
     assert!(
-        upgraded.contains("version 1 to 8") && upgraded.contains("Ready"),
+        upgraded.contains("version 1 to 9") && upgraded.contains("Ready"),
         "{upgraded}"
     );
     let backups: Vec<_> = fs::read_dir(w.join(".veebzy/backups"))
@@ -3187,7 +3476,18 @@ fn upgrade_from_version_one() {
             .starts_with("# old work")
     );
     assert!(legacy.contains("no recorded baseline"));
-    assert!(approved_upgrade(&w).contains("already at version 8"));
+    let db = rusqlite::Connection::open(&state).unwrap();
+    assert_eq!(
+        db.query_row(
+            "SELECT kind FROM observations WHERE system='legacy-svc'",
+            [],
+            |r| r.get::<_, String>(0)
+        )
+        .unwrap(),
+        "manual"
+    );
+    drop(db);
+    assert!(approved_upgrade(&w).contains("already at version 9"));
     rusqlite::Connection::open(&state)
         .unwrap()
         .pragma_update(None, "user_version", 99)
