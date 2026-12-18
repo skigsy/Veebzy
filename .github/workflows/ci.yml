@@ -3,6 +3,9 @@
 
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -12,6 +15,7 @@ jobs:
   check:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -30,3 +34,5 @@ jobs:
       - name: Verify third-party notices
         shell: pwsh
         run: ./scripts/notices.ps1 -Check
+      - name: Build release binary
+        run: cargo build --release --locked
